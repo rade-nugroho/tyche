@@ -53,25 +53,32 @@ export const Form = ({ onSubmit, children }: { onSubmit: () => void; children: R
 
 export function Setup({ state, refresh }: { state: State; refresh: () => Promise<void> }) {
   const { busy, act, trouble } = useAct(refresh);
+  const isLocal = state.network === "local";
   return (
     <div className="setup">
       <VStack gap={5} hAlign="start">
-        {needsPassword() && <Unlock refresh={refresh} />}
+        {isLocal && needsPassword() && <Unlock refresh={refresh} />}
         <Heading level={1} type="display-3" id="title" tabIndex={-1}>Create your treasury</Heading>
         <Text as="p" display="block">
           A vault on Stellar that holds your USDC. Only your owner key can withdraw. An agent keeps your wallets on
           other chains topped up, inside limits you set.
         </Text>
         <Text as="p" display="block">
-          The safest place for that key is the signer app. Open it, connect it to <strong>{location.origin}</strong> and
+          {isLocal ? "The safest place for that key is the signer app" : "That key stays in the signer app on your computer, never in a web page"}. Open the app, connect it to <strong>{location.origin}</strong> and
           enter the name and password you signed in with. That creates your treasury.
         </Text>
-        <Banner
-          status="warning"
-          title="For a demo, the key can live in this browser"
-          description="Whoever controls this page could then take it. A backup file downloads when you start. Whoever holds that file controls the money, and nobody can recover it for you."
-        />
-        <Button label="Create with a key in this browser" variant="primary" size="lg" isLoading={busy} onClick={() => act(createTreasury, "Treasury created.")} />
+        {isLocal ? (
+          <>
+            <Banner
+              status="warning"
+              title="For a demo, the key can live in this browser"
+              description="Whoever controls this page could then take it. A backup file downloads when you start. Whoever holds that file controls the money, and nobody can recover it for you."
+            />
+            <Button label="Create with a key in this browser" variant="primary" size="lg" isLoading={busy} onClick={() => act(createTreasury, "Treasury created.")} />
+          </>
+        ) : (
+          <Button label="Get the signer app" variant="primary" size="lg" href="/docs#run/signer" />
+        )}
         <Text as="p" color="secondary" role="status">{busy && "Creating the treasury. This takes about half a minute."}</Text>
         {trouble}
       </VStack>
