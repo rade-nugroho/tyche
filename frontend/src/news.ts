@@ -1,8 +1,10 @@
-// What the agent is doing and why, in plain words. The Agent card and the chat both read it from here.
+// What the agent is doing and why, in plain words. Home, the Agent page and the chat all read it from here.
 import { CHAINS } from "../../backend/src/chains.ts";
 import type { Fallback } from "../../backend/src/rule.ts";
 import { usd } from "../../backend/src/treasury.ts";
-import { amount, exact, onItsWay, units, walletWords, type Live, type Transfer, type Wallet } from "./treasury.ts";
+import {
+  amount, exact, hasApproved, inWallets, onItsWay, shouldPromptSpent, units, walletWords, type Live, type Transfer, type Wallet,
+} from "./treasury.ts";
 
 /** The server says "exposure" and "floor". This page says "outside at once" and just the amount. */
 export const friendly = (why: string) => why
@@ -85,17 +87,107 @@ export function agentNews(state: Live) {
       : "The next time you spend",
   };
 }
-/** How far the last refill has come, as the networks have shown it. */
-export function trail({ status, domain }: Pick<Transfer, "status" | "domain">): { words: string; is: "done" | "now" | "bad" | "next" }[] {
-  const { name } = CHAINS.find((c) => c.domain === domain)!;
-  const signed = { words: "Signed by the agent", is: "done" } as const, left = { words: "Left Stellar", is: "done" } as const;
-  if (status === "failed") return [signed, { words: "Failed, nothing moved", is: "bad" }];
-  if (status === "sending") return [signed, { words: "Leaving Stellar", is: "now" }, { words: `Arrives on ${name}`, is: "next" }];
-  return [signed, left, status === "arrived" ? { words: `Arrived on ${name}`, is: "done" }
-    : status === "undelivered" ? { words: `Circle did not deliver it to ${name}`, is: "bad" }
-    : { words: `On its way to ${name}`, is: "now" }];
-}
 export const both = (names: string[]) => new Intl.ListFormat("en").format(names);
+
+/** ok: nothing to do here. now: money or a decision is here. wait: something earlier comes first. stop: only the owner or Circle can get it going. */
+export type Stage = "ok" | "now" | "wait" | "stop";
+export interface RefillStep {
+  id: "treasury" | "agent" | "rules" | "circle" | "wallets";
+  stage: Stage;
+  value: string;
+  note: string;
+  /** Where the owner can solve it. */
+  fix?: [label: string, href: string];
+}
+
+/** The way of a refill from the treasury to the wallets, and where it stands right now. */
+export function refillSteps(state: Live): RefillStep[] {
+  const { transfers, wallets, status: { frozen, policy, usage } } = state;
+  const ready = wallets.filter((w) => w.approved), ours = walletWords(state), coming = onItsWay(state);
+  // Without an approved wallet the path still shows what is in all of them.
+  const shown = ready.length ? ready : wallets, held = inWallets({ wallets: shown });
+  const floors = [...new Set(shown.map((w) => amount(units(w.floor))))];
+  const lacks = (w: Wallet) => w.balance != null && units(w.balance) < units(w.floor);
+  const low = shown.filter((w) => lacks(w) && units(w.balance) + units(w.onTheWay) < units(w.floor)).map((w) => w.name);
+  const areLow = `${both(low)} ${low.length === 1 ? "is" : "are"} low`;
+  const unread = both(shown.filter((w) => w.balance == null).map((w) => w.name));
+  const { blocked } = agentNews(state);
+  const has = (status: string) => transfers.some((t) => t.status === status);
+  const isEmpty = !units(state.balance) || blocked === "the treasury balance";
+  const isStolen = alarm(state)?.startsWith("Someone else");
+  const isLimit = blocked?.includes("limit");
+  // Nothing can leave until these are solved, so the agent has nothing to decide.
+  const isHeld = frozen || !ready.length || isEmpty || Boolean(blocked);
+
+  const agent: Omit<RefillStep, "id" | "value"> =
+    isStolen ? { stage: "stop", note: "Someone else used its key", fix: ["Change its key", "#agent"] }
+    : blocked === OLD_KEY ? { stage: "stop", note: "The treasury does not accept its key", fix: ["Change its key", "#agent"] }
+    : isRetrying(state) ? { stage: "wait", note: "The last check failed. Trying again" }
+    : low.length && isHeld ? { stage: "wait", note: `${areLow}, but it can't send` }
+    : low.length ? { stage: "now", note: `${areLow}. Choosing an amount` }
+    : unread ? { stage: "wait", note: `Can't read the ${unread} balance` }
+    : { stage: "ok", note: wallets.length === 1 ? `Refills ${wallets[0].name} below this` : "Refills a wallet below its line" };
+  const rules: Omit<RefillStep, "id" | "value"> =
+    frozen ? { stage: "stop", note: "Transfers are frozen" }
+    : !ready.length ? { stage: "stop", note: wallets.length === 1 ? `Your ${ours} is not approved` : "No wallet is approved", fix: [wallets.length === 1 ? "Approve it" : "Approve one", "#agent/limits"] }
+    : blocked === OUTSIDE ? { stage: "stop", note: "Too much is counted as outside", fix: ["Record spending", "#funds/record"] }
+    : isLimit ? { stage: "stop", note: `Stopped by ${blocked}`, fix: ["Change limits", "#agent/limits"] }
+    : blocked === FEE ? { stage: "stop", note: "The bridge fee is too high" }
+    : has("sending") ? { stage: "now", note: "Checking the refill" }
+    : { stage: "ok", note: `Sent today, of ${amount(units(policy.per_day))}` };
+  return [
+    {
+      id: "treasury", value: `${amount(units(state.balance))} USDC`,
+      ...(isEmpty ? { stage: "stop", note: "Not enough for a refill", fix: ["Add USDC", "#funds/add"] } : { stage: "ok", note: "Only your key can withdraw" }),
+    },
+    { id: "agent", value: floors.length === 1 ? `Below ${floors[0]}` : "A line per wallet", ...agent },
+    { id: "rules", value: `${amount(units(usage.sent_today))} USDC`, ...rules },
+    {
+      id: "circle", value: coming ? `${amount(coming)} USDC` : "Idle",
+      ...(has("undelivered") ? { stage: "stop", note: "Circle did not deliver a refill" }
+        : has("burned") ? { stage: "now", note: `On its way to ${both(CHAINS.filter((c) => transfers.some((t) => t.status === "burned" && t.domain === c.domain)).map((c) => c.name))}` }
+        : coming ? { stage: "wait", note: "Starts after the check" }
+        : ready.length && ready.every(isFeeUnknown) ? { stage: "wait", note: "Its bridge fee is unavailable" }
+        : { stage: "ok", note: "Nothing on its way" }),
+    },
+    {
+      id: "wallets", value: held === null ? "Unknown" : `${amount(held)} USDC`,
+      ...(held === null ? { stage: "wait", note: `Can't read ${unread} right now` }
+        : shown.some(lacks) ? { stage: "wait", note: coming ? "A refill is coming" : "Below the refill line" }
+        : { stage: "ok", note: "Ready to spend" }),
+    },
+  ];
+}
+
+/** The one thing Home asks of the owner. Null while transfers are frozen, because the banner on top already says what to do. */
+export type Next =
+  | { is: "setup"; done: boolean[] }
+  | { is: "empty" | "spent" | "fine" }
+  | { is: "stopped"; step: RefillStep }
+  | { is: "undelivered"; transfer: Transfer };
+export function nextStep(state: Live, gone: bigint): Next | null {
+  const { balance, transfers, wallets, status: { frozen } } = state;
+  const outside = blockedBy(state) === OUTSIDE;
+  // Less than 1 USDC is mostly bridge fees, and matters only when it stops the refills. After a theft it was not the owner.
+  const spent = !alarm(state) && shouldPromptSpent(state, gone, outside);
+  if (frozen) return spent ? { is: "spent" } : null;
+  const hasMoney = units(balance) > 0n || transfers.some((t) => t.status !== "failed");
+  // Someone who approved one wallet and added money has chosen to go without the others.
+  const isApproved = hasApproved(state) && (hasMoney || wallets.every((w) => w.approved));
+  // A wallet that already holds enough needs no first refill.
+  const isFilled = transfers.some((t) => t.status === "arrived") || wallets.some((w) => w.approved && w.balance != null && units(w.balance) >= units(w.floor));
+  const done = [true, isApproved, hasMoney, isFilled];
+  // One that Circle did not deliver stops only itself. The agent goes on with the next.
+  const step = refillSteps(state).find(({ id, stage }) => stage === "stop" && id !== "circle");
+  const lost = transfers.find((t) => t.status === "undelivered");
+  // The last step is the agent's. When something stops it, that comes first.
+  if (done.indexOf(false) > 0 && !(done.indexOf(false) === 3 && (step || lost))) return { is: "setup", done };
+  if (step?.id === "treasury") return { is: "empty" };
+  if (outside && spent) return { is: "spent" };
+  if (step) return { is: "stopped", step };
+  if (spent) return { is: "spent" };
+  return lost ? { is: "undelivered", transfer: lost } : { is: "fine" };
+}
 
 // ---------- the chat ----------
 
