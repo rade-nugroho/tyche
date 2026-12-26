@@ -122,7 +122,7 @@ export const guide: Record<string, Page> = {
       ) },
       { id: "stopped", title: "When refills stop", body: (
         <Facts head={["Reason", "What to do"]} rows={[
-          ["Transfers are frozen", "Press Unfreeze transfers when you are ready."],
+          ["Transfers are frozen", "When you are ready, press Change the agent's key and then Unfreeze transfers. Nothing that was signed with the old key works after that."],
           ["Someone else used the agent's key", <>The agent froze transfers by itself. See <A href="#safety/wrong">If something looks wrong</A>.</>],
           ["Circle did not deliver a refill", <>The money is not lost, but someone has to finish the transfer on the other chain. The <A href={`${REPO}#known-limits`}>README</A> says how.</>],
           ["A wallet is not approved", "Approve it on Home, or in Agent & rules, under Limits."],

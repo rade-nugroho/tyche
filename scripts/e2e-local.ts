@@ -201,6 +201,8 @@ assert.equal((await api("owner", once)).ok, false);
 assert.equal(BigInt((await api("state")).balance), BigInt(s.balance) - 5n * USDC);
 pass("trying the same withdrawal again does not pay twice", held.error);
 
+assert.equal((await as(owner, (t) => calls.setFrozen(t, false))).error, "AgentKeyNotChanged");
+pass("the owner can't unfreeze with the agent's old key");
 const { agent } = await api("agent-key", {});
 await must("owner gives the agent a new key", (t) => calls.setAgent(t, fromHex(agent)));
 assert.equal((await api("state")).status.agent, agent);

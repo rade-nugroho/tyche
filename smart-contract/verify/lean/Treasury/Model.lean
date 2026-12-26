@@ -28,7 +28,8 @@ structure State where
   agent : Nat
   policy : Policy
   usage : Usage
-  frozen : Bool
+  /-- The agent's key at the last freeze. -/
+  frozen : Option Nat
   approved : Nat → Bool
 
 structure Transfer where
@@ -45,7 +46,7 @@ structure Ledger where
 inductive Error where
   | unknownSigner | staleTransfer | frozen | invalidAmount | destinationNotApproved
   | feeTooHigh | overTransferLimit | overDailyLimit | overExposureLimit
-  | invalidPolicy | keysMustDiffer | allowanceInUse
+  | invalidPolicy | keysMustDiffer | allowanceInUse | agentKeyNotChanged
 deriving DecidableEq, Repr
 
 inductive Outcome where
@@ -91,7 +92,7 @@ def bridge (s : State) (l : Ledger) (key : Nat) (signed : Bool) (t : Transfer)
   else if ¬ signed then (s, .trap)
   else if t.sequence ≠ u.transfers ∨ l.sequence > t.validUntil ∨ t.validUntil - l.sequence > 720 then
     (s, .err .staleTransfer)
-  else if s.frozen then (s, .err .frozen)
+  else if s.frozen ≠ none then (s, .err .frozen)
   else if t.amount ≤ 0 ∨ t.amount % 10 ≠ 0 ∨ t.maxFee % 10 ≠ 0 then (s, .err .invalidAmount)
   else if t.maxFee < 0 ∨ t.maxFee > s.policy.maxFee ∨ t.maxFee > t.amount / 10 then (s, .err .feeTooHigh)
   else if ¬ s.approved t.dest then (s, .err .destinationNotApproved)
@@ -119,13 +120,16 @@ def step (s : State) (l : Ledger) : Op → State × Outcome
     if ¬ auth then (s, .trap)
     else if ¬ policyOk p then (s, .err .invalidPolicy)
     else ({ s with policy := p }, .ok)
-  | .setFrozen auth frozen => if ¬ auth then (s, .trap) else ({ s with frozen }, .ok)
+  | .setFrozen auth frozen =>
+    if ¬ auth then (s, .trap)
+    else if ¬ frozen ∧ s.frozen = some s.agent then (s, .err .agentKeyNotChanged)
+    else ({ s with frozen := if frozen then some s.agent else none }, .ok)
   | .freeze key signed validUntil =>
     if key ≠ s.agent then (s, .err .unknownSigner)
     else if ¬ signed then (s, .trap)
     else if l.sequence > validUntil ∨ validUntil - l.sequence > 720 then (s, .err .staleTransfer)
-    else if s.frozen then (s, .err .frozen)
-    else ({ s with frozen := true }, .ok)
+    else if s.frozen ≠ none then (s, .err .frozen)
+    else ({ s with frozen := some s.agent }, .ok)
   | .setAgent auth agent =>
     if ¬ auth then (s, .trap)
     else if agent = s.owner then (s, .err .keysMustDiffer)
@@ -147,7 +151,7 @@ def init (owner agent : Nat) (p : Policy) (l : Ledger) : Except Error State :=
   if owner = agent then .error .keysMustDiffer
   else if ¬ policyOk p then .error .invalidPolicy
   else .ok {
-    owner, agent, policy := p, frozen := false, approved := fun _ => false,
+    owner, agent, policy := p, frozen := none, approved := fun _ => false,
     usage := { day := dayOf l, sentToday := 0, exposure := 0, returned := 0, transfers := 0 } }
 
 end Treasury

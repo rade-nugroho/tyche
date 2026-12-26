@@ -17,6 +17,7 @@ def code : Outcome → Int
   | .err .invalidPolicy => 110
   | .err .keysMustDiffer => 111
   | .err .allowanceInUse => 112
+  | .err .agentKeyNotChanged => 113
   -- The caller only sees that the host aborted.
   | .trap => 99
   | .overflow => 99
@@ -25,7 +26,7 @@ def shown (s : State) (l : Ledger) : List Int :=
   let u := usageNow s l
   let p := s.policy
   [s.owner, s.agent, p.perTransfer, p.perDay, p.maxExposure, p.maxFee, u.day, u.sentToday,
-   u.exposure, u.returned, u.transfers, s.frozen.toInt, (s.approved 0).toInt, (s.approved 1).toInt]
+   u.exposure, u.returned, u.transfers, s.frozen.getD 0, (s.approved 0).toInt, (s.approved 1).toInt]
 
 /-- An operation and the fields that follow it on the line. -/
 def parse (name : String) (a : List Int) : Option (Op × List Int) :=

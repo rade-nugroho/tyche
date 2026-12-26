@@ -11,7 +11,7 @@ It runs at [tyche.tantira.tech](https://tyche.tantira.tech) on Stellar testnet. 
 The treasury is a smart account: a contract that holds USDC and checks every signature itself, using the ML-DSA check added in Protocol 30. It knows two keys.
 
 - **Owner key:** controls everything: limits, approved wallets, freezing, withdrawals and key changes. It belongs in the [signer app](#the-signer-app), not in a web page.
-- **Agent key:** can only ask for a bridge transfer to a wallet the owner approved, within a limit per transfer, per day and in total outside Stellar. It cannot sign for the account, so whoever steals it cannot take the USDC directly, raise the limits or block the owner. It can also freeze the treasury, but not unfreeze it.
+- **Agent key:** can only ask for a bridge transfer to a wallet the owner approved, within a limit per transfer, per day and in total outside Stellar. It cannot sign for the account, so whoever steals it cannot take the USDC directly, raise the limits or block the owner. It can also freeze the treasury, but not unfreeze it. After a freeze the agent goes on only with a new key, so nothing that a thief signed before moves money.
 
 When a wallet runs low, the agent sends USDC through Circle's CCTP bridge. There can be one on each of [several chains](#chains), and all of them share the same limits. The dashboard shows how much money is behind quantum-safe keys and how much is outside.
 
@@ -66,7 +66,7 @@ One wallet per chain, each with its own floor and target. The table in [`chains.
 
 On testnet since 2026-12-23. Every action is signed with ML-DSA-65, and the contract checks it.
 
-This treasury runs the code in this repository. The USDC transfers below it come from two treasuries with older code. **This one has not sent USDC over the bridge yet.**
+**No treasury with the code in this repository is on testnet yet:** the newest change, that [unfreezing takes a new agent key](#findings), came after this one. The USDC transfers below it come from two treasuries with even older code. This one has not sent USDC over the bridge yet.
 
 | What | Contract ID or transaction hash |
 |---|---|
@@ -95,11 +95,12 @@ The signed transfer says why it was sent. The server's agent writes `low_balance
 
 SHA-256 of the wasm:
 
-- In this repository and in the treasury at the top: `de2deaa4afbccec385408725870b2ccfa1c0760aa7bd2e46ac5cb53acbfa0eb7`
+- In this repository: `2a64b711ad263b0389b4590e32d954063ad60baa0bba6037ca40c37e13ec624f`
+- In the treasury at the top: `de2deaa4afbccec385408725870b2ccfa1c0760aa7bd2e46ac5cb53acbfa0eb7`
 - In the two older treasuries: `7b9031b04061364159cc3fcc3924c9dd83e4f1178cf6a0599dc98a3c5583b6b8`
 - The purse in this repository, which is not on testnet: `785ec2e93ad081bd8a30daeb7a697b7b137d1590d6a57ac8b16dd7368aa9a0b5`
 
-The older treasuries have no `withdraw_all`, no check for the owner's own allowance, and none for a seventh decimal in the fee (see [Findings](#findings)). A contract without an upgrade function can't get new code: it takes a new treasury.
+The treasury at the top lets its owner unfreeze it without a new agent key. The two older ones do too, and have no `withdraw_all`, no check for the owner's own allowance, and none for a seventh decimal in the fee (see [Findings](#findings)). A contract without an upgrade function can't get new code: it takes a new treasury.
 
 ## How to run
 
@@ -352,6 +353,8 @@ Circle issues USDC, and no key of ours can overrule it.
 | The server passed on an order that gives the agent a key which the server does not have. Its alarm for thefts was then blind. A thief who had read the server's keys could use an order from before the theft, and an open session could swap the key in a waiting request. Each needed the owner's signature | Medium | Fixed: the server passes on only a key that it has, and a theft voids the waiting request |
 | A session that the owner's key had opened went on after the owner got a new key | Low | Fixed: it ends within seconds |
 | A stranger could send nothing in the treasury's name ten thousand times and so hold up the retry of a withdrawal whose end was unknown | Low | Fixed: transfers of nothing are skipped, and the search goes on after the first ten thousand |
+| After a freeze the owner could let the agent go on with the same key. Whoever had stolen it could have signed one transfer for every hour to come, and payments from the purse. Those still went through after the unfreeze, up to the limits. A shorter life for each signature would not have helped | Medium | Fixed: the contract remembers the agent's key at the freeze and unfreezes only once the agent has another. A treasury created before this keeps the old code, so change the key there before you unfreeze |
+| The server handed out a new agent key that it had prepared earlier. A thief who had read the server's file had that one too, and it still worked after the owner had changed the key | Medium | Fixed: the server makes another key each time, and after a freeze passes on only one that it made since |
 | With the owner's key in the browser, another site could steal the second click of a double click, for example to approve a wallet | Medium | Fixed: the page signs nothing in the moment when its window comes to the front |
 
 Each fix rated Medium or High has a test that failed before it.
@@ -364,7 +367,7 @@ Each fix rated Medium or High has a test that failed before it.
 - **One key is the owner.** There is no multisig, no waiting time for large withdrawals or new limits, and no second recovery key.
 - **The agent believes one server per chain and Circle's API.** On most chains it reads the newest block, not a final one, and none that is more than ten minutes old. A wrong answer makes it send too much or nothing, inside the contract's limits. While one chain can't be read, the others go on.
 - **There is no upgrade function.** If Circle replaces its bridge contract, the owner withdraws and creates a new treasury.
-- **An owner signature stays valid for about five minutes,** even if sending it failed. Anyone who has it can still send it in that time, but only once. An older unfreeze can undo a newer freeze that way: see [SECURITY.md](SECURITY.md#in-an-emergency).
+- **An owner signature stays valid for about five minutes,** even if sending it failed. Anyone who has it can still send it in that time, but only once. New limits that you signed can land after a freeze that way: see [SECURITY.md](SECURITY.md#in-an-emergency).
 - **The server's memory of withdrawals is a file in `.local/`.** If it is lost, look up the address before you repeat a withdrawal.
 - **Circle may fail to deliver a transfer.** The dashboard says so. The money is not lost: anyone can finish it by passing Circle's message and attestation to `receiveMessage` on Circle's contract on that chain. There is no button for that.
 - **The dashboard sends owner actions through the app's server,** which also pays the fees. A server that is down cannot pass on a freeze. One that is taken over can also change the page and steal an owner key that is in the browser. A second way is [a script](SECURITY.md#in-an-emergency) that freezes or withdraws everything with only the owner key. The apps have no button for it.

@@ -245,7 +245,7 @@ console.log(await answer.json());`}</Code>
         <>
           <P>Amounts are <C>bigint</C> in units of 0.0000001 USDC. The constant <C>USDC</C> in the same file is one whole USDC.</P>
           <Facts head={["Helper", "What it does"]} rows={[
-            [<C>calls.setFrozen(treasury, true)</C>, <>Stops every refill. <C>false</C> allows them again.</>],
+            [<C>calls.setFrozen(treasury, true)</C>, <>Stops every refill. <C>false</C> allows them again, but only once the agent has another key.</>],
             [<C>calls.setDestination(treasury, 6, toBytes32(6, "0x…"), true)</C>, <>Approves a wallet on Base, which is <A href="#networks/domains">chain number</A> 6. <C>false</C> removes it.</>],
             [<C>calls.setPolicy(treasury, policy)</C>, "Replaces all four limits at once, so send the ones you want to keep too."],
             [<C>calls.recordReturn(treasury, total)</C>, <>Records spent money. <C>total</C> counts from the start, so signing the same total twice changes nothing.</>],

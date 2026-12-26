@@ -200,7 +200,7 @@ export const TOPICS: Topic[] = [
     ask: "How do I stop the agent?",
     about: /stop|freeze|pause|halt|block|hacked|stolen|berhenti|bekukan|matikan/i,
     answer: ({ status }) => status.frozen
-      ? "Transfers are frozen already, so I send nothing. Press Unfreeze transfers at the top of the page to start again."
+      ? "Transfers are frozen already, so I send nothing. To start again, change my key and then press Unfreeze transfers, both at the top of the page."
       : "Press Freeze transfers at the top of the page. I stop at once, and you can still withdraw. I can't press it for you, because I only answer questions.",
   },
   {

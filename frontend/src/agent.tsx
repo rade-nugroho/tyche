@@ -53,7 +53,7 @@ function Agent() {
         <Row label="Agent's key" note="Change it when someone else may have it. The old key stops working." end={<RenewAgent />} />
         {/* Unfreezing is in the banner on top. */}
         {hasApproved(state) && !state.status.frozen && (
-          <Row label="Stop the agent" note="It sends nothing until you unfreeze. You can still withdraw." end={
+          <Row label="Stop the agent" note="It sends nothing until you give it a new key and unfreeze. You can still withdraw." end={
             <Button label="Freeze transfers" size="sm" isDisabled={!canAct} isLoading={freezing.busy} onClick={() => freezing.act(() => setFrozen(state, true), "Transfers frozen.")} />
           } />
         )}

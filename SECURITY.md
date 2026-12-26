@@ -64,6 +64,7 @@ Each has a test in [`test.rs`](smart-contract/treasury/src/test.rs), run with re
 | An allowance the owner gave by hand is not replaced or used up | `a_transfer_leaves_the_owners_allowance_alone` |
 | A hijacked bridge contract gets no more than the transfer | `a_hijacked_circle_contract_gets_no_more_than_the_transfer` |
 | The agent's key can freeze but not unfreeze, and that gets in the way of nothing the owner signed | `the_agent_can_freeze_but_only_the_owner_unfreezes`, `a_freeze_by_the_agent_does_not_get_in_the_owners_way`, `forged_and_altered_freezes_fail` |
+| After a freeze the agent goes on only with another key, so nothing signed before it moves money, from the purse either | `no_transfer_signed_before_a_freeze_lands_after_it`, `an_unused_unfreeze_does_not_end_the_next_freeze`, and `no_payment_signed_before_a_freeze_lands_after_it` in the purse |
 | The agent can't block a freeze | `the_agent_cannot_cancel_the_owners_freeze` |
 | The same return, signed twice, counts once | `a_retried_return_counts_once` |
 
@@ -124,7 +125,8 @@ What it does not protect against: someone who controls the server or its files, 
 - **Two older treasuries on testnet have no `withdraw_all`** ([README](README.md#on-stellar)). Freeze them, then withdraw the balance with a plain transfer. A contract can't be upgraded: a fix needs a new treasury.
 - **The server's memory of withdrawals and web payments is a file in `.local/`.** If it is lost, look up the address before you repeat one.
 - **The automatic freeze needs the server.** It does not work while the server is down. It does not wait for another chain, a web service or the model. Two servers with one key, or an old backup of `.local/`, set it off by mistake.
-- **A freeze signature works for about five minutes.** Until then anyone can send it again after you unfreeze. Changing the agent's key ends that.
+- **A treasury created before 27 December 2026 unfreezes with the agent's old key too.** Whoever had that key can have signed for any later time, so change it before you unfreeze. A newer contract refuses it otherwise.
+- **Never give the agent an old key back.** What was signed with it would work again. The app never does: it makes another key each time.
 - **Whoever controls the server while the treasury is created chooses its bridge,** and nobody can change that later. A false one could take everything once a wallet is approved and money is in. So on testnet the signer app asks Stellar itself, not the server, and connects only to the published contract with Circle's USDC, Circle's bridge and your key. A treasury made in the browser, which only a local network offers now, has no such check, and neither has one that was connected with an older signer app: compare `messenger` and the code's hash in an explorer before you fund it.
 - **The server names the purse,** and money sent to a false one is lost. On testnet the signer app asks Stellar about a contract before you send it money, and says whether it is a purse of your treasury. Reject the request when it says that it is not. An owner key in the browser has no such check, and neither has a local network. An order for a false purse does nothing to the treasury.
 - **The server chooses the purse's first limits,** 1 USDC per payment and 5 a day. The owner signs only later changes. Until then they protect against a stolen agent key, not against a hacked server: look at them before you fund the purse.
@@ -147,9 +149,9 @@ What it does not protect against: someone who controls the server or its files, 
 1. Freeze transfers, unless the page says that the server already did. If you can't sign in, press **Freeze transfers** in the signer app: it needs no password.
 2. Clean the server first. A new agent key made on a hacked server is stolen too. A new one has to be given the treasury's address by hand, in `.local/<network>.json`.
 3. Change the agent's key. Signatures by the old key stop working at once.
-4. Unfreeze.
+4. Unfreeze. The contract refuses this until step 3 is done.
 
-An owner signature that was never used works for about five minutes, even if sending it failed. So if you signed an unfreeze or new limits just before you froze, whoever has that signature can undo the freeze. Changing the agent's key makes that harmless. Look at the page again after five minutes.
+An owner signature that was never used works for about five minutes, even if sending it failed. So new limits, or a wallet, that you signed for just before you froze can still land after it. Look at both on the page before you unfreeze, five minutes later at the earliest. An unfreeze from before the freeze works only once the agent has a new key, and then it does no harm.
 
 If the page can't freeze because the account that pays the fees is empty, send XLM to that account. Its address is `sponsor` in `/api/state`, which opens in a browser that is signed in.
 

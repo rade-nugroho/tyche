@@ -86,7 +86,7 @@ fn init_establishes_the_invariant() {
     if refuse_init(owner, agent, &policy).is_none() {
         let s = new_state(owner, agent, policy, any_ledger());
         kani::cover!(true, "a constructor call succeeds");
-        assert!(inv(&s) && burned(&s) == 0 && s.usage.transfers == 0 && !s.frozen);
+        assert!(inv(&s) && burned(&s) == 0 && s.usage.transfers == 0 && s.frozen.is_none());
     }
 }
 
@@ -147,7 +147,7 @@ fn an_accepted_bridge_is_within_every_limit() {
         assert!(t.max_fee % 10 == 0);
         assert!(s.usage.sent_today <= p.per_day && s.usage.sent_today >= t.amount);
         assert!(s.usage.exposure <= p.max_exposure && s.usage.exposure >= t.amount);
-        assert!(!before.frozen && approved && !in_use && signed && key == before.agent);
+        assert!(before.frozen.is_none() && approved && !in_use && signed && key == before.agent);
         kani::cover!(t.valid_until as u64 == now.sequence as u64 + 720, "a full hour is allowed");
         // In u64, so the bound itself cannot wrap.
         assert!(now.sequence <= t.valid_until);
@@ -223,24 +223,47 @@ fn freeze_only_freezes() {
     kani::cover!(out == Ok, "a freeze succeeds");
     // In u64, so the bound itself cannot wrap.
     let in_time = now.sequence <= valid_until && valid_until as u64 <= now.sequence as u64 + 720;
-    assert!((out == Ok) == (!before.frozen && in_time && signed && key == before.agent));
-    assert!(s == State { frozen: before.frozen || out == Ok, ..before });
+    assert!((out == Ok) == (before.frozen.is_none() && in_time && signed && key == before.agent));
+    let frozen = if out == Ok { Some(before.agent) } else { before.frozen };
+    assert!(s == State { frozen, ..before });
 }
 
-/// While frozen, no bridge succeeds, and only the owner's `set_frozen(false)` ends it.
+/// While frozen, no bridge succeeds, and only the owner's `set_frozen(false)` ends it,
+/// once the agent has another key.
 #[kani::proof]
 #[kani::solver(z3)]
 fn only_the_owner_unfreezes() {
     let before = any_state();
-    kani::assume(inv(&before) && before.frozen);
+    kani::assume(inv(&before) && before.frozen.is_some());
     let op = any_op();
     let mut s = before;
     let out = step(&mut s, any_ledger(), op);
-    kani::cover!(!s.frozen, "the owner can unfreeze");
-    if !s.frozen {
+    kani::cover!(s.frozen.is_none(), "the owner can unfreeze");
+    if s.frozen.is_none() {
         assert!(op == Op::SetFrozen { auth: true, frozen: false });
+        assert!(before.frozen != Some(s.agent));
     }
     if let Op::Bridge { .. } = op {
         assert!(out != Ok && s == before);
+    }
+}
+
+/// A key that the agent had at a freeze moves nothing until the owner gives it back:
+/// as long as the agent has it, transfers stay frozen.
+#[kani::proof]
+#[kani::solver(z3)]
+fn a_frozen_key_is_over() {
+    let old: Key = kani::any();
+    let over = |s: &State| s.agent != old || s.frozen == Some(old);
+    let before = any_state();
+    kani::assume(inv(&before) && over(&before));
+    let op = any_op();
+    kani::assume(op != Op::SetAgent { auth: true, agent: old });
+    let mut s = before;
+    let out = step(&mut s, any_ledger(), op);
+    assert!(over(&s));
+    if let Op::Bridge { key, .. } = op {
+        kani::cover!(out == Ok, "a new key can send");
+        assert!(out != Ok || key != old);
     }
 }

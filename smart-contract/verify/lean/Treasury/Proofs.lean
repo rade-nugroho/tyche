@@ -76,7 +76,7 @@ structure BridgeOk (s : State) (l : Ledger) (key : Nat) (signed : Bool) (t : Tra
   number : t.sequence = s.usage.transfers
   inTime : l.sequence ≤ t.validUntil
   notTooLong : t.validUntil ≤ l.sequence + 720
-  notFrozen : s.frozen = false
+  notFrozen : s.frozen = none
   positive : 0 < t.amount
   unit : t.amount % 10 = 0 ∧ t.maxFee % 10 = 0
   feeNonneg : 0 ≤ t.maxFee
@@ -137,7 +137,7 @@ theorem bridge_cases (s : State) (l : Ledger) (key : Nat) (signed : Bool) (t : T
       number := by omega
       inTime := by omega
       notTooLong := by omega
-      notFrozen := Bool.eq_false_iff.mpr c4
+      notFrozen := Decidable.not_not.mp c4
       positive := by omega
       unit := by omega
       feeNonneg := by omega
@@ -277,7 +277,7 @@ structure WithinLimits (e : Event) : Prop where
   dailyLimit : (if e.before.usage.day = e.day then e.before.usage.sentToday else 0)
     + e.transfer.amount ≤ e.before.policy.perDay
   exposureLimit : e.before.usage.exposure + e.transfer.amount ≤ e.before.policy.maxExposure
-  notFrozen : e.before.frozen = false
+  notFrozen : e.before.frozen = none
   approved : e.before.approved e.transfer.dest = true
   signer : e.signer = e.before.agent
   inTime : e.now ≤ e.transfer.validUntil
@@ -559,10 +559,10 @@ end Reachable
 frozen yet, and then changes nothing but `frozen`. -/
 theorem freeze_ok (s : State) (l : Ledger) (key : Nat) (signed : Bool) (validUntil : Nat) :
     ((step s l (.freeze key signed validUntil)).2 = .ok ↔
-      key = s.agent ∧ signed = true ∧ s.frozen = false ∧
+      key = s.agent ∧ signed = true ∧ s.frozen = none ∧
       l.sequence ≤ validUntil ∧ validUntil ≤ l.sequence + 720) ∧
     ((step s l (.freeze key signed validUntil)).2 = .ok →
-      (step s l (.freeze key signed validUntil)).1 = { s with frozen := true }) := by
+      (step s l (.freeze key signed validUntil)).1 = { s with frozen := some s.agent }) := by
   simp only [step]
   repeat' split
   all_goals simp_all
@@ -570,14 +570,14 @@ theorem freeze_ok (s : State) (l : Ledger) (key : Nat) (signed : Bool) (validUnt
 
 /-- One call on a frozen treasury: it stays frozen and bridges nothing, unless the
 owner unfreezes it. -/
-theorem exec_frozen {w : World} (h : w.st.frozen = true) (l : Ledger) (op : Op)
+theorem exec_frozen {w : World} (h : w.st.frozen ≠ none) (l : Ledger) (op : Op)
     (no : op ≠ .setFrozen true false) :
-    (exec w (l, op)).st.frozen = true ∧ (exec w (l, op)).log = w.log := by
+    (exec w (l, op)).st.frozen ≠ none ∧ (exec w (l, op)).log = w.log := by
   by_cases ok : (step w.st l op).2 = .ok
   · cases op with
     | bridge key signed t a x =>
       have b := (bridge_ok (s := w.st) (l := l) (key := key) (signed := signed) (t := t) (a := a) (x := x) ok).notFrozen
-      rw [h] at b; cases b
+      exact absurd b h
     | setFrozen auth f =>
       cases auth <;> cases f <;> simp_all [exec, step, record]
     | recordReturn auth total =>
@@ -587,20 +587,108 @@ theorem exec_frozen {w : World} (h : w.st.frozen = true) (l : Ledger) (op : Op)
     | _ =>
       refine ⟨?_, by simp [exec, record]⟩
       simp only [exec, step]; repeat' split
-      all_goals first | exact h | rfl
+      all_goals first | exact h | nofun
   · rw [exec_refused ok]; exact ⟨h, rfl⟩
 
 /-- Only the owner's `set_frozen(false)` ends a freeze. Until then, whatever else is
 called and however often, the treasury stays frozen and no bridge is accepted. -/
-theorem only_the_owner_unfreezes (w : World) (ops : List (Ledger × Op)) (h : w.st.frozen = true)
+theorem only_the_owner_unfreezes (w : World) (ops : List (Ledger × Op)) (h : w.st.frozen ≠ none)
     (no : ∀ x ∈ ops, x.2 ≠ .setFrozen true false) :
-    (run w ops).st.frozen = true ∧ (run w ops).log = w.log := by
+    (run w ops).st.frozen ≠ none ∧ (run w ops).log = w.log := by
   induction ops generalizing w with
   | nil => exact ⟨h, rfl⟩
   | cons x xs ih =>
     have one := exec_frozen h x.1 x.2 (no x List.mem_cons_self)
     have rest := ih (exec w x) one.1 fun y hy => no y (List.mem_cons_of_mem _ hy)
     exact ⟨rest.1, rest.2.trans one.2⟩
+
+/-- As long as the agent has the key `k`, transfers stay frozen. -/
+theorem step_old_key {s : State} {l : Ledger} {op : Op} {k : Nat}
+    (h : s.agent = k → s.frozen = some k) (no : op ≠ .setAgent true k) :
+    (step s l op).1.agent = k → (step s l op).1.frozen = some k := by
+  cases op with
+  | bridge key signed t a x =>
+    show (bridge s l key signed t a x).1.agent = k → (bridge s l key signed t a x).1.frozen = some k
+    rcases bridge_cases s l key signed t a x with r | r
+    · rw [r.2]; exact h
+    · rw [r.2.after]; exact h
+  | recordReturn auth total =>
+    simp only [step, recordReturn]; repeat' split
+    all_goals exact h
+  | setFrozen auth f =>
+    simp only [step]
+    split
+    · exact h
+    split
+    · exact h
+    rename_i c
+    intro same
+    have same : s.agent = k := same
+    cases f with
+    | false => exact (c ⟨Bool.false_ne_true, (h same).trans (congrArg some same.symm)⟩).elim
+    | true => exact congrArg some same
+  | freeze key signed v =>
+    simp only [step]; repeat' split
+    all_goals first | exact h | exact fun same => congrArg some same
+  | setAgent auth a =>
+    simp only [step]
+    split
+    · exact h
+    rename_i yes
+    split
+    · exact h
+    intro same
+    have same : a = k := same
+    have yes : auth = true := Decidable.not_not.mp yes
+    exact (no (by rw [same, yes])).elim
+  | _ =>
+    simp only [step]; repeat' split
+    all_goals exact h
+
+/-- One call: that key bridges nothing. -/
+theorem exec_old_key {w : World} {k : Nat} (h : w.st.agent = k → w.st.frozen = some k)
+    (l : Ledger) (op : Op) (no : op ≠ .setAgent true k) :
+    ((exec w (l, op)).st.agent = k → (exec w (l, op)).st.frozen = some k) ∧
+    ∃ new, (exec w (l, op)).log = new ++ w.log ∧ ∀ e ∈ new, e.signer ≠ k := by
+  by_cases ok : (step w.st l op).2 = .ok
+  · refine ⟨step_old_key h no, record w.st l op (step w.st l op).2, rfl, fun e he => ?_⟩
+    rw [ok] at he
+    cases op with
+    | bridge key signed t a x =>
+      have b := bridge_ok (s := w.st) (l := l) (key := key) (signed := signed) (t := t) (a := a) (x := x) ok
+      have he : e ∈ [(⟨dayOf l, l.sequence, t, key, w.st⟩ : Event)] := he
+      rw [List.mem_singleton.mp he]
+      intro same
+      have frozen := h (b.signer.symm.trans same)
+      rw [b.notFrozen] at frozen
+      cases frozen
+    | _ =>
+      have he : e ∈ ([] : List Event) := he
+      cases he
+  · rw [exec_refused ok]; exact ⟨h, [], rfl, nofun⟩
+
+/-- The key that the agent had at a freeze never moves money again, whatever it signed
+before, for however long and however often it is tried, unless the owner gives the
+agent that very key back. -/
+theorem a_frozen_key_is_over (w : World) (k : Nat) (ops : List (Ledger × Op))
+    (h : w.st.frozen = some k) (no : ∀ x ∈ ops, x.2 ≠ .setAgent true k) :
+    ∃ new, (run w ops).log = new ++ w.log ∧ ∀ e ∈ new, e.signer ≠ k := by
+  suffices ∀ (ops : List (Ledger × Op)) (w : World), (w.st.agent = k → w.st.frozen = some k) →
+      (∀ x ∈ ops, x.2 ≠ .setAgent true k) →
+      ∃ new, (run w ops).log = new ++ w.log ∧ ∀ e ∈ new, e.signer ≠ k from
+    this ops w (fun _ => h) no
+  intro ops
+  induction ops with
+  | nil => intro w _ _; exact ⟨[], rfl, by simp⟩
+  | cons x xs ih =>
+    intro w i no
+    obtain ⟨i', new, e, over⟩ := exec_old_key i x.1 x.2 (no x List.mem_cons_self)
+    obtain ⟨more, e', over'⟩ := ih (exec w x) i' fun y hy => no y (List.mem_cons_of_mem _ hy)
+    refine ⟨more ++ new, ?_, fun y hy => ?_⟩
+    · exact e'.trans (by rw [show (exec w x).log = new ++ w.log from e, List.append_assoc])
+    · rcases List.mem_append.mp hy with hy | hy
+      · exact over' y hy
+      · exact over y hy
 
 /-- No bridge is accepted, and so none replaces it, while Circle's contract still has
 an allowance that the owner gave it. -/

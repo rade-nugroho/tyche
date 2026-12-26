@@ -972,7 +972,8 @@ paths:
       summary: Prepare a new agent key
       description: >-
         Makes a new key for the agent and returns its hash. Nothing changes until the owner signs `set_agent` with that
-        hash. Until then, asking again returns the same hash.
+        hash. Asking again makes another key, and only the last one counts. While transfers are frozen, so does only a
+        key that was made after the freeze.
       requestBody:
         required: true
         content:
@@ -1474,6 +1475,9 @@ components:
           description: Circle's bridge contract.
           $ref: "#/components/schemas/Contract"
         frozen: { type: boolean, description: Whether the agent's transfers are frozen. }
+        needs_new_agent:
+          type: boolean
+          description: Whether unfreezing is refused until the agent has another key. Treasuries made before 27 December 2026 don't have it.
         policy:
           type: object
           description: The limits that the owner set.

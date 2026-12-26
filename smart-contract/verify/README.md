@@ -25,10 +25,13 @@ For every possible input and any sequence of calls:
 6. Arithmetic never wraps around. An overflow aborts the call.
 7. `freeze` succeeds only with the agent's signature, in time, on a treasury that
    is not frozen yet, and changes nothing but `frozen`. Only the owner's
-   `set_frozen(false)` ends a freeze, and no transfer is accepted until then.
+   `set_frozen(false)` ends a freeze, once the agent has another key, and no transfer
+   is accepted until then.
 8. `withdraw_all` succeeds only with the owner's signature and money to send. It
    sends all of it and changes none of the contract's records.
 9. No transfer changes an allowance that the owner gave Circle's contract.
+10. The key that the agent had at a freeze never moves money again, whatever it signed
+    and however late that is sent, unless the owner gives the agent that very key back.
 
 ## How
 
@@ -72,6 +75,9 @@ You need the tools for building the contract, `python3`, and:
 ./run.sh         # everything
 ./run.sh breaks  # shows that the proofs notice mistakes
 ```
+
+GitHub runs both when the treasury's rules or their proofs change
+([`proofs.yml`](../../.github/workflows/proofs.yml)).
 
 Each takes from several minutes to an hour. `SEEDS=200 ./run.sh` tries more random
 calls. `JOBS=1 ./run.sh` uses less memory.

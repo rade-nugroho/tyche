@@ -198,7 +198,7 @@ pub fn describe(call: &InvokeContractArgs, treasury: &ScAddress, usdc: &ScAddres
         }
         ("set_frozen", [ScVal::Bool(true)]) => Ok("Freeze transfers.".into()),
         ("set_frozen", [ScVal::Bool(false)]) => {
-            Ok("Unfreeze transfers. If someone may have the agent's key, change that key first.".into())
+            Ok("Unfreeze transfers. This works only after the agent's key was changed.".into())
         }
         ("set_agent", [ScVal::Bytes(agent)]) if agent.len() == 32 => {
             Ok(format!("Give the agent a new key, {}. Its old key stops working.", hex::encode(agent.as_slice())))

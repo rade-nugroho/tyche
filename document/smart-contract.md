@@ -19,7 +19,7 @@ A treasury that holds USDC and is its own account. It accepts only ML-DSA-65 sig
 | `freeze` | `valid_until`, `signature` | nothing | Agent: signature checked in the function |
 | `set_policy` | `policy` | nothing | Owner |
 | `set_destination` | `domain`, `recipient`, `approved` | nothing | Owner |
-| `set_frozen` | `frozen` | nothing | Owner |
+| `set_frozen` | `frozen` | nothing | Owner. `false` is refused until the agent has another key than at the freeze |
 | `record_return` | `total` | nothing | Owner |
 | `set_agent` | `agent` | nothing | Owner |
 | `withdraw_all` | `to` | nothing | Owner |
@@ -53,7 +53,7 @@ The owner's key also signs in to a server, with the context `quantum-safe-treasu
 | `Usdc`, `Messenger` | `Address` | instance | See below |
 | `Policy` | `Policy`: four limits, `i128` | instance | See below |
 | `Usage` | `Usage`: day, sent today, exposure, returned, transfers | instance | See below |
-| `Frozen` | `bool` | instance | See below |
+| `Frozen` | `Option<BytesN<32>>`: the agent's key at the last freeze, or nothing while not frozen | instance | See below |
 | `Destination(domain, recipient)` | `bool` | persistent | Extended when it is approved and by each `bridge` to it |
 
 Below 30 days, an extension sets the time to live back to 90 days (at 5 seconds per ledger). `bridge`, `freeze` and every owner function, also `withdraw_all`, extend the instance. A plain USDC transfer and a read do not. Stellar archives persistent and instance entries that expire. An approval is not lost then: since Protocol 23, [the next transaction that needs an archived entry restores it](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0066.md), and the simulation that the server runs before it sends says which ones. We have not waited 90 days to try it.
@@ -76,6 +76,7 @@ Below 30 days, an extension sets the time to live back to 90 days (at 5 seconds 
 | 110 `InvalidPolicy` | error | A limit is negative |
 | 111 `KeysMustDiffer` | error | Owner and agent would have the same key |
 | 112 `AllowanceInUse` | error | The owner gave Circle's contract an allowance by hand and it is not used up. A token has one allowance per spender, so `bridge` would replace it |
+| 113 `AgentKeyNotChanged` | error | The agent still has the key it had when transfers were frozen. Call `set_agent` before `set_frozen(false)` |
 
 A wrong signature has no code of its own: the network aborts the call. Errors of the USDC and Circle contracts pass through `bridge`, and those of USDC through `withdraw_all`.
 
