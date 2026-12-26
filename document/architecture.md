@@ -242,7 +242,7 @@ flowchart TD
 
 ## Setup
 
-The server deploys the treasury, because the constructor needs the hashes of both keys. The signer app starts this when it connects to a server without a treasury. The dashboard can too, and then keeps the owner's key in the browser.
+The server deploys the treasury, because the constructor needs the hashes of both keys. The signer app starts this when it connects to a server without a treasury. On a local network the dashboard can too, and then keeps the owner's key in the browser.
 
 ```mermaid
 sequenceDiagram
@@ -490,7 +490,7 @@ The dashboard reads `/api/state` every 2 seconds and keeps no treasury state of 
 
 | Key | Where | What it can do |
 |---|---|---|
-| Owner (ML-DSA-65) | Signer app, in the system's keychain. For demos, in the browser | Everything |
+| Owner (ML-DSA-65) | Signer app, in the system's keychain. For local demos, in the browser | Everything |
 | Agent (ML-DSA-65) | Server, in `.local/<network>.json` | Send to approved wallets inside the limits, pay approved payees from the purse inside its limits, and freeze |
 | Fee payer (Ed25519) | Server, same file | Pay network fees. It has no rights in the treasury |
 
