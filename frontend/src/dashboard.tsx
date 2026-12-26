@@ -10,7 +10,6 @@ import { AppShell } from "@astryxdesign/core/AppShell";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -22,7 +21,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TopNav } from "@astryxdesign/core/TopNav";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
-  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, BookOpen, Bot, Ellipsis, ExternalLink, House, ReceiptText, Settings, Snowflake, UserRound,
+  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, BookOpen, Bot, ExternalLink, House, ReceiptText, Settings, Snowflake, UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { describe, readCall } from "../../backend/src/treasury.ts";
@@ -252,7 +251,6 @@ function Header({ here, offline }: { here: Name; offline: ReactNode }) {
   const { busy, act, trouble } = useAct(refresh);
   const { frozen } = state.status;
   const stolen = alarm(state), isRenewed = stolen?.startsWith("The agent has a new key");
-  const freeze = () => void act(() => setFrozen(state, true), "Transfers frozen.");
   // Offline, frozen and stolen have a banner of their own.
   const [words, look] = offline || frozen || stolen ? []
     : !hasApproved(state) ? (["Needs approval", "warning"] as const)
@@ -272,23 +270,20 @@ function Header({ here, offline }: { here: Name; offline: ReactNode }) {
               <Button label="Withdraw" icon={<Icon icon={ArrowUpFromLine} />} href="#funds/withdraw" />
             </>
           )}
-          <DropdownMenu
-            button={{ label: "More", icon: <Icon icon={Ellipsis} />, isLoading: busy }}
-            items={[
-              { label: "Record spending", icon: ReceiptText, href: "#funds/record", description: "USDC you spent on other chains" },
-              // Before the first approval there is nothing to freeze.
-              ...(canAct && hasApproved(state) && !frozen ? [{ label: "Freeze transfers", icon: Snowflake, onClick: freeze, description: "Stops the agent until you unfreeze" }] : []),
-            ]}
-          />
+          {/* On every page, for an emergency. Before the first approval there is nothing to freeze. */}
+          {canAct && hasApproved(state) && !frozen && (
+            <Button
+              label="Freeze transfers"
+              icon={<Icon icon={Snowflake} />}
+              tooltip="Stops every agent transfer until you unfreeze."
+              isLoading={busy}
+              onClick={() => act(() => setFrozen(state, true), "Transfers frozen.")}
+            />
+          )}
         </div>
       </HStack>
       {offline}
-      {stolen && <Banner status={isRenewed ? "success" : "error"} title={`${stolen}.`} endContent={!isRenewed && (
-        <HStack gap={2} wrap="wrap">
-          {!frozen && <Button label="Freeze transfers" size="sm" isDisabled={!canAct} isLoading={busy} onClick={freeze} />}
-          <RenewAgent />
-        </HStack>
-      )} />}
+      {stolen && <Banner status={isRenewed ? "success" : "error"} title={`${stolen}.`} endContent={!isRenewed && <RenewAgent />} />}
       {frozen && (
         <Banner
           status="info"

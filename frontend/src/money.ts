@@ -81,8 +81,9 @@ export type Entry = {
 export function history(money: Pick<Money, "list"> | undefined, transfers: Transfer[], purse?: Purse | null): Entry[] {
   const known = new Map(transfers.map((t) => [t.hash, t]));
   const list: Entry[] = [...(money?.list ?? []), ...bought(purse)].map((m) => {
-    const refill = known.get(m.hash);
-    known.delete(m.hash);
+    // Someone else can put a deposit into the transaction of a refill.
+    const refill = m.out ? known.get(m.hash) : undefined;
+    if (refill) known.delete(m.hash);
     return {
       id: m.id, hash: m.hash, at: m.at, amount: m.amount, other: m.other, refill, domain: m.refill ?? refill?.domain, paid: m.paid,
       kind: m.paid ? "pay" : m.refill !== undefined || refill ? "refill"

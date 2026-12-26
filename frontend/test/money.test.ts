@@ -41,6 +41,12 @@ test("the history shows every refill once, with how far it got", () => {
   assert.deepEqual(all.filter((e) => e.kind === "refill").map((e) => e.domain), [6, 6, 0]);
   assert.equal(new Set(all.map((e) => e.id)).size, all.length);
 });
+test("a deposit in the same transaction as a refill stays a deposit", () => {
+  const sent = { hash: "aa", at: 20, status: "undelivered", amount: String(100n * USDC), why: "", by: "rule", domain: 6 };
+  const both = [{ ...move(20, 1), hash: "aa" }, { ...move(21, 100, true), hash: "aa", refill: 6 }];
+  for (const list of [both, both.toReversed()])
+    assert.deepEqual(history({ list }, [sent]).map((e) => [e.kind, e.refill?.status]), [["refill", "undelivered"], ["in", undefined]]);
+});
 test("the purse has its own words in the history, with what the agent bought", () => {
   const payment = (at: number, status: string) => ({ at, status, url: "https://shop.example/a", payTo: "GSHOP", amount: "1", hash: "dd" });
   const purse = { address: "CPURSE", payments: [payment(30, "paid"), payment(40, "failed")] } as never;

@@ -7,8 +7,8 @@ import { describe, keyFromSeed, keyHash, readCall, toHex, toUnits } from "../../
 const seed = "5a".repeat(32);
 const heard: Record<string, () => void> = {};
 Object.assign(globalThis, { addEventListener: (name: string, then: () => void) => void (heard[name] = then), localStorage: { getItem: (key: string) => (key === "owner-seed" ? seed : null) } });
-const { ASKED, exact, onItsWay, plain, isMeant, recordSpent, setFrozen, shouldPromptSpent, spent, withdrawal } = await import("../src/treasury.ts");
-const { agentNews, answer, blockedBy, nextStep, refillSteps, trail, walletNews } = await import("../src/news.ts");
+const { ASKED, exact, onItsWay, plain, isMeant, recordSpent, setFrozen, shouldPromptSpent, spent, total, withdrawal } = await import("../src/treasury.ts");
+const { agentNews, answer, blockedBy, nextStep, refillSteps, walletNews } = await import("../src/news.ts");
 const { nextAlertState } = await import("../src/alerts.ts");
 type Live = Parameters<typeof recordSpent>[0];
 
@@ -199,15 +199,6 @@ test("a fee that Circle does not tell is not a balance that can't be read, and n
   assert.equal(agentNews(stopped).says, "Your Base wallet is low. Refills are stopped by the limit for money outside at once.");
 });
 
-test("the last refill is followed only as far as the networks have shown it", () => {
-  const steps = (status: string) => trail({ status, domain: 6 } as any).map(({ words, is }) => `${is}: ${words}`);
-  assert.deepEqual(steps("sending"), ["done: Signed by the agent", "now: Leaving Stellar", "next: Arrives on Base"]);
-  assert.deepEqual(steps("burned"), ["done: Signed by the agent", "done: Left Stellar", "now: On its way to Base"]);
-  assert.deepEqual(steps("arrived"), ["done: Signed by the agent", "done: Left Stellar", "done: Arrived on Base"]);
-  assert.deepEqual(steps("undelivered"), ["done: Signed by the agent", "done: Left Stellar", "bad: Circle did not deliver it to Base"]);
-  assert.deepEqual(steps("failed"), ["done: Signed by the agent", "bad: Failed, nothing moved"]);
-});
-
 /** What the refill path says, as "stage" per step. Starts from a treasury where all is well. */
 const path = (change: Change = {}, status: object = {}) =>
   Object.fromEntries(refillSteps(well(change, status)).map((step) => [step.id, step]));
@@ -271,6 +262,26 @@ test("Home asks for one thing, the most pressing one", () => {
   assert.equal(next({}, one / 2n)?.is, "fine"); // bridge fees are no news
   assert.equal(next()?.is, "fine");
 });
+test("a refill that Circle did not deliver is said once nothing else is pressing, and never as a stop", () => {
+  const next = (gone = 0n, change: Change = {}, status: object = {}) => nextStep(well({ transfers: [refill(100, "arrived"), refill(25, "undelivered")], ...change }, status), gone);
+  const lost = next();
+  assert.equal(lost?.is, "undelivered");
+  assert.equal(next(40n * BigInt(USDC))?.is, "spent");
+  assert.equal(next(0n, { balance: "0" })?.is, "empty");
+  assert.equal(next(0n, { transfers: [refill(100, "undelivered")], remote: "0" })?.is, "undelivered"); // the first refill
+  assert.equal(next(0n, { transfers: [refill(100, "arrived")] })?.is, "fine");
+});
+test("the total counts a refill once, before and after it leaves", () => {
+  const all = (balance: number, remote: number, transfers: string, ...refills: object[]) => Number(total(
+    well({ balance: String(balance * USDC), remote: String(remote * USDC), transfers: refills as never }, { usage: { sent_today: "0", exposure: "0", returned: "0", transfers } }),
+  )) / USDC;
+  const sending = { ...refill(100, "sending"), sequence: 7 };
+  assert.equal(all(1000, 0, "7", sending), 1000); // still in the treasury
+  assert.equal(all(900, 0, "8", sending), 1000); // it has left, but the server has not said so yet
+  assert.equal(all(900, 0, "8", refill(100, "burned")), 1000);
+  assert.equal(all(900, 0, "8", refill(100, "undelivered")), 1000);
+  assert.equal(all(900, 100, "8", refill(100, "arrived")), 1000);
+});
 test("with several wallets the path names the low one, and setup asks for each approval until there is money", () => {
   const ethereum = (balance: number | null, approved = true) => ({
     domain: 0, name: "Ethereum", floor: String(20 * USDC), target: String(60 * USDC), balance: balance === null ? null : String(balance * USDC),
@@ -280,11 +291,11 @@ test("with several wallets the path names the low one, and setup asks for each a
   assert.deepEqual([low.agent.note, low.agent.value, low.wallets.value, low.wallets.stage], ["Ethereum is low. Choosing an amount", "A line per wallet", "105.00 USDC", "wait"]);
   assert.equal(path({ more: [ethereum(null)] }).wallets.value, "Unknown");
   assert.equal(stages(path({ more: [ethereum(0, false)] })), "ok ok ok ok ok"); // not one the agent may fill
-  assert.deepEqual(nextStep(well({ balance: "0", remote: "0", more: [ethereum(0, false)] }), 0n, null), { is: "setup", done: [true, false, false, false] });
-  assert.equal(nextStep(well({ more: [ethereum(0, false)] }), 0n, null)?.is, "fine");
+  assert.deepEqual(nextStep(well({ balance: "0", remote: "0", more: [ethereum(0, false)] }), 0n), { is: "setup", done: [true, false, false, false] });
+  assert.equal(nextStep(well({ more: [ethereum(0, false)] }), 0n)?.is, "fine");
 });
 test("while transfers are frozen Home only asks about money that left", () => {
-  assert.equal(nextStep(well({ approved: false }, { frozen: true }), 0n, null), null);
-  assert.equal(nextStep(well({}, { frozen: true }), 40n * BigInt(USDC), null)?.is, "spent");
-  assert.equal(nextStep(well({ thought: "Someone else used the agent's key. Transfers are frozen" }, { frozen: true }), 40n * BigInt(USDC), null), null);
+  assert.equal(nextStep(well({ approved: false }, { frozen: true }), 0n), null);
+  assert.equal(nextStep(well({}, { frozen: true }), 40n * BigInt(USDC))?.is, "spent");
+  assert.equal(nextStep(well({ thought: "Someone else used the agent's key. Transfers are frozen" }, { frozen: true }), 40n * BigInt(USDC)), null);
 });

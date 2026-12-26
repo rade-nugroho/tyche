@@ -62,9 +62,9 @@ export function agentNews(state: Live) {
       : frozen ? "Stopped while transfers are frozen."
       : !ready.length ? "Waiting for an approved wallet."
       : coming ? `Sending ${usd(coming)} to ${both(going.map((c) => c.name))}.`
-      : empty ? `Your treasury is empty. Add USDC and the agent can start.`
+      : empty ? "Your treasury is empty. Add USDC and the agent can start."
       : stale ? `Checking the ${ours}.`
-      : blocked === "the treasury balance" ? `Your treasury is almost empty. Add USDC for the next refill.`
+      : blocked === "the treasury balance" ? "Your treasury is almost empty. Add USDC for the next refill."
       : blocked ? `${low ? `Your ${low.name} wallet is low. ` : ""}Refills are stopped by ${blocked}.`
       : feeless.length ? `Circle's bridge fee for ${both(feeless)} is unavailable. Nothing is sent there until it is back. Trying again.`
       : isRetrying(state) ? "The last check failed. Trying again."
@@ -86,16 +86,6 @@ export function agentNews(state: Live) {
       : spare > 0n ? `After another ${usd(spare)} is spent${ready.length === 1 ? "" : ` on ${lowest!.name}`}`
       : "The next time you spend",
   };
-}
-/** How far the last refill has come, as the networks have shown it. */
-export function trail({ status, domain }: Pick<Transfer, "status" | "domain">): { words: string; is: "done" | "now" | "bad" | "next" }[] {
-  const { name } = CHAINS.find((c) => c.domain === domain)!;
-  const signed = { words: "Signed by the agent", is: "done" } as const, left = { words: "Left Stellar", is: "done" } as const;
-  if (status === "failed") return [signed, { words: "Failed, nothing moved", is: "bad" }];
-  if (status === "sending") return [signed, { words: "Leaving Stellar", is: "now" }, { words: `Arrives on ${name}`, is: "next" }];
-  return [signed, left, status === "arrived" ? { words: `Arrived on ${name}`, is: "done" }
-    : status === "undelivered" ? { words: `Circle did not deliver it to ${name}`, is: "bad" }
-    : { words: `On its way to ${name}`, is: "now" }];
 }
 export const both = (names: string[]) => new Intl.ListFormat("en").format(names);
 
@@ -173,7 +163,8 @@ export function refillSteps(state: Live): RefillStep[] {
 export type Next =
   | { is: "setup"; done: boolean[] }
   | { is: "empty" | "spent" | "fine" }
-  | { is: "stopped"; step: RefillStep };
+  | { is: "stopped"; step: RefillStep }
+  | { is: "undelivered"; transfer: Transfer };
 export function nextStep(state: Live, gone: bigint): Next | null {
   const { balance, transfers, wallets, status: { frozen } } = state;
   const outside = blockedBy(state) === OUTSIDE;
@@ -186,13 +177,16 @@ export function nextStep(state: Live, gone: bigint): Next | null {
   // A wallet that already holds enough needs no first refill.
   const isFilled = transfers.some((t) => t.status === "arrived") || wallets.some((w) => w.approved && w.balance != null && units(w.balance) >= units(w.floor));
   const done = [true, isApproved, hasMoney, isFilled];
-  const step = refillSteps(state).find(({ stage }) => stage === "stop");
+  // One that Circle did not deliver stops only itself. The agent goes on with the next.
+  const step = refillSteps(state).find(({ id, stage }) => stage === "stop" && id !== "circle");
+  const lost = transfers.find((t) => t.status === "undelivered");
   // The last step is the agent's. When something stops it, that comes first.
-  if (done.indexOf(false) > 0 && !(done.indexOf(false) === 3 && step)) return { is: "setup", done };
+  if (done.indexOf(false) > 0 && !(done.indexOf(false) === 3 && (step || lost))) return { is: "setup", done };
   if (step?.id === "treasury") return { is: "empty" };
   if (outside && spent) return { is: "spent" };
   if (step) return { is: "stopped", step };
-  return { is: spent ? "spent" : "fine" };
+  if (spent) return { is: "spent" };
+  return lost ? { is: "undelivered", transfer: lost } : { is: "fine" };
 }
 
 // ---------- the chat ----------
@@ -207,7 +201,7 @@ export const TOPICS: Topic[] = [
     about: /stop|freeze|pause|halt|block|hacked|stolen|berhenti|bekukan|matikan/i,
     answer: ({ status }) => status.frozen
       ? "Transfers are frozen already, so I send nothing. Press Unfreeze transfers at the top of the page to start again."
-      : "Open More at the top of the page and press Freeze transfers. I stop at once, and you can still withdraw. I can't press it for you, because I only answer questions.",
+      : "Press Freeze transfers at the top of the page. I stop at once, and you can still withdraw. I can't press it for you, because I only answer questions.",
   },
   {
     ask: "Why was the last refill sent?",

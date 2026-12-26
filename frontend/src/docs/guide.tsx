@@ -179,7 +179,7 @@ export const guide: Record<string, Page> = {
       ) },
       { id: "wrong", title: "If something looks wrong", body: (
         <Facts head={["What happened", "What to do"]} rows={[
-          ["Money left one of your wallets and it wasn't you", "Open More at the top of the dashboard and press Freeze transfers. No more refills go there, and the treasury stays yours."],
+          ["Money left one of your wallets and it wasn't you", "Press Freeze transfers at the top of the dashboard. No more refills go there, and the treasury stays yours."],
           ["The dashboard says someone else used the agent's key", "Transfers are frozen already. Find out how they got into the server and clean it. Then press Change the agent's key, and unfreeze after that."],
           ["Someone may have your owner key, backup file or recovery code", "Press Freeze transfers, then withdraw everything to a wallet with another key now. Freezing alone doesn't stop someone who holds the owner key."],
           ["You can't sign in and need to stop the agent", "Press Freeze transfers in the signer app. It needs no password."],
@@ -211,9 +211,9 @@ export const guide: Record<string, Page> = {
             happens until the owner signs.
           </P>
           <Facts head={["Limit", "Set to", "Why"]} rows={[
-            ["Per transfer", "100", "Covers the biggest single bill."],
-            ["Per day", "250", "Two or three refills on a busy day."],
-            ["Outside at once", "400", "The most the team could lose on Base before somebody looks."],
+            ["One refill", "100", "Covers the biggest single bill."],
+            ["All refills of a day", "250", "Two or three refills on a busy day."],
+            ["Counted as outside", "400", "The most the team could lose on Base before somebody looks."],
           ]} />
         </>
       ) },
@@ -224,9 +224,9 @@ export const guide: Record<string, Page> = {
             they spent, which makes room for the next refill, and Home shows the total in rupiah or another currency.
           </P>
           <Facts head={["Limit", "Set to", "Why"]} rows={[
-            ["Per transfer", "50", "Small top-ups."],
-            ["Per day", "50", "One refill a day."],
-            ["Outside at once", "100", "A lost phone costs no more than this."],
+            ["One refill", "50", "Small top-ups."],
+            ["All refills of a day", "50", "One refill a day."],
+            ["Counted as outside", "100", "A lost phone costs no more than this."],
           ]} />
         </>
       ) },
@@ -237,9 +237,9 @@ export const guide: Record<string, Page> = {
             Freeze transfers. What the wallet held is gone, and the rest stays on Stellar.
           </P>
           <Facts head={["Limit", "Set to", "Why"]} rows={[
-            ["Per transfer", "100", "Enough for a few hours of work."],
-            ["Per day", "200", "A bot that burns money faster than this has a problem."],
-            ["Outside at once", "200", "Refills stop until a person has looked at the spending."],
+            ["One refill", "100", "Enough for a few hours of work."],
+            ["All refills of a day", "200", "A bot that burns money faster than this has a problem."],
+            ["Counted as outside", "200", "Refills stop until a person has looked at the spending."],
           ]} />
           <P>A script can warn you when that happens: see <A href="#scripts/watch">Watch a treasury</A>.</P>
         </>

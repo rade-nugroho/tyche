@@ -33,7 +33,7 @@ html { scrollbar-gutter: stable; word-spacing: 0.06em; } /* this font sets words
 
 /* ---------- home ---------- */
 
-.top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.5rem; }
+.top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(19rem, 1fr); gap: 1.5rem; }
 .hero.group { align-content: space-between; gap: 2rem; background: var(--hero); }
 .balance { white-space: nowrap; }
 .ask { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; padding: 1rem 1.125rem; border: 1px solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-card); }
@@ -85,10 +85,6 @@ html { scrollbar-gutter: stable; word-spacing: 0.06em; } /* this font sets words
 .checks .done { align-items: center; }
 .checks [aria-current] { padding-block: 1.125rem; border-color: var(--color-border-emphasized); background: var(--color-background-surface); }
 .checks .body { margin-top: 1rem; }
-
-.tiles, .tiles dd { margin: 0; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1rem; }
-.tiles > div { padding: 1rem 1.25rem; border: 1px solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-card); }
 
 /* ---------- agent and settings ---------- */
 
@@ -241,10 +237,13 @@ html { scrollbar-gutter: stable; word-spacing: 0.06em; } /* this font sets words
 .or { padding-top: 1.25rem; border-top: 1px solid var(--color-border); }
 
 .narrow { display: none; }
+@media (max-width: 68rem) {
+  .top { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 60rem) {
   .wide { display: none; }
   .narrow { display: block; }
-  .top, .setting, .funds { grid-template-columns: minmax(0, 1fr); }
+  .setting, .funds { grid-template-columns: minmax(0, 1fr); }
   .entry { grid-template-columns: minmax(0, 1fr); }
   .entry .vault { display: none; }
   .making { grid-template-rows: auto 1fr; }
@@ -253,7 +252,7 @@ html { scrollbar-gutter: stable; word-spacing: 0.06em; } /* this font sets words
 @media (max-width: 48rem) {
   .header .actions { margin-inline-start: 0; }
   .header .actions :is(a, button) { padding-inline: 0.875rem; }
-  .header .actions span:has(> :is(.lucide-arrow-down-to-line, .lucide-arrow-up-from-line, .lucide-ellipsis)) { display: none; } /* three buttons fit on one line */
+  .header .actions span:has(> :is(.lucide-arrow-down-to-line, .lucide-arrow-up-from-line, .lucide-snowflake)) { display: none; }
   .check { flex-wrap: wrap; }
   .row.check > :nth-child(2):not(.end) { flex-basis: calc(100% - 2.5rem); }
   .check > .end { margin-inline-start: 2.5rem; }

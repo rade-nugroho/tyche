@@ -54,7 +54,7 @@ export interface Wallet {
   trouble?: string;
   thought?: string;
 }
-export type Transfer = { hash: string; amount: string; why: string; by: string; at: number; status: string; domain: number };
+export type Transfer = { hash: string; amount: string; why: string; by: string; at: number; status: string; domain: number; sequence?: number };
 export interface Purse {
   address: string;
   balance: string;
@@ -313,6 +313,14 @@ export const onItsWay = ({ wallets = [], transfers = [] }: { wallets?: Pick<Wall
   const open = sum(transfers.filter((t) => ["sending", "burned", "undelivered"].includes(t.status)).map((t) => t.amount));
   return open > known ? open : known;
 };
+/** The part of it that the treasury's balance no longer has. The contract counts a refill in the moment it leaves. */
+export const inTransit = (state: Live) => state.transfers.reduce(
+  (sum, t) => (t.status === "sending" && t.sequence !== undefined && t.sequence >= Number(state.status.usage.transfers) ? sum - units(t.amount) : sum),
+  onItsWay(state),
+);
+/** Everything the owner has on every chain. What can't be read is left out. */
+export const total = (state: Live) =>
+  [state.balance, state.purse?.balance, ...state.wallets.map((w) => w.balance)].reduce((sum, one) => sum + units(one), inTransit(state));
 type Wallets = Pick<State, "wallets">;
 /** What the wallets hold together. Null while one of them can't be read. */
 export const inWallets = ({ wallets }: Wallets) =>

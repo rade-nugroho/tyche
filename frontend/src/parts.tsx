@@ -27,7 +27,7 @@ import { draw } from "./photo.ts";
 import { useSettings } from "./settings.ts";
 import { toUnits } from "../../backend/src/treasury.ts";
 import {
-  amount, ASKED, holdsKey, inWallets, isAddress, onItsWay, renewAgent, units, walletWords, type Account, type Live, type Wallet,
+  amount, ASKED, holdsKey, inWallets, isAddress, renewAgent, units, walletWords, type Account, type Live, type Wallet,
 } from "./treasury.ts";
 
 /** What every page of a running treasury can read. */
@@ -64,9 +64,7 @@ export function Face({ size }: { size: AvatarSize }) {
     : <Avatar name={name || role.split(",")[0]} alt="" size={size} tooltip={false} />;
 }
 
-/** Everything the owner has on every chain. What can't be read is left out, and `unread` names it. */
-export const total = (state: Live) =>
-  [state.balance, state.purse?.balance, ...state.wallets.map((w) => w.balance)].reduce((sum, one) => sum + units(one), onItsWay(state));
+/** What the total is missing, because it can't be read right now. */
 export const unread = ({ wallets, purse }: Live) =>
   both([...wallets.filter((w) => w.balance === null).map((w) => w.name), ...(purse === null ? ["the purse"] : [])]);
 export const short = (address: string) => `${address.slice(0, 5)}…${address.slice(-5)}`;
@@ -317,20 +315,6 @@ export const Tabs = ({ page, tabs, here, label }: { page: string; tabs: Record<s
   <TabList value={Object.hasOwn(tabs, here) ? here : Object.keys(tabs)[0]} onChange={(value) => (location.hash = `${page}/${value}`)} hasDivider aria-label={label}>
     {Object.entries(tabs).map(([value, [name, icon]]) => <Tab key={value} value={value} label={name} icon={<Icon icon={icon} />} />)}
   </TabList>
-);
-/** Numbers side by side. */
-export const Tiles = ({ list }: { list: [label: string, value: string, note?: string][] }) => (
-  <dl className="tiles">
-    {list.map(([label, value, note]) => (
-      <div key={label}>
-        <dt><Text type="supporting" color="secondary">{label}</Text></dt>
-        <dd>
-          <Text type="large" weight="semibold" display="block" hasTabularNumbers>{value}</Text>
-          <Text type="supporting" color="secondary" display="block">{note}</Text>
-        </dd>
-      </div>
-    ))}
-  </dl>
 );
 
 /** A box of related rows. */

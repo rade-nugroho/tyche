@@ -8,12 +8,12 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ArrowLeftRight, Bot, ChevronRight, CircleCheck, Gauge, Landmark, OctagonAlert, ReceiptText, Wallet, WalletCards, type LucideIcon } from "lucide-react";
-import { CHAINS } from "../../backend/src/chains.ts";
+import { chainOf, CHAINS } from "../../backend/src/chains.ts";
 import { ConvertButton } from "./convert.tsx";
 import { agentNews, blockedBy, both, nextStep, OUTSIDE, walletNews, type Next } from "./news.ts";
-import { AddUsdc, Checklist, Local, Steps, total, unread, useAct, useTreasury, WalletAddress } from "./parts.tsx";
+import { AddUsdc, Checklist, Local, Steps, unread, useAct, useTreasury, WalletAddress } from "./parts.tsx";
 import { Entries, Nothing, useHistory, When } from "./transactions.tsx";
-import { amount, exact, hasApproved, onItsWay, setApproved, setFrozen, units, walletWords } from "./treasury.ts";
+import { amount, exact, hasApproved, inTransit, onItsWay, setApproved, setFrozen, total, units, walletWords } from "./treasury.ts";
 
 export function Home() {
   const { state, gone } = useTreasury();
@@ -83,6 +83,14 @@ function Step({ next }: { next: Next }) {
       </Ask>
     );
   }
+  if (next.is === "undelivered") {
+    const { amount: sum, domain } = next.transfer;
+    return (
+      <Ask icon={OctagonAlert} title="Circle did not deliver a refill" note={`${exact(units(sum))} left Stellar and did not arrive on ${chainOf(domain).name}. The money is not lost, but someone has to finish the transfer there. Other refills go on.`}>
+        <Button label="How to finish it" href="/docs#limits/stopped" />
+      </Ask>
+    );
+  }
   return <Ask icon={CircleCheck} title="Nothing for you to do" note={`${says} ${later}`} />;
 }
 
@@ -143,7 +151,7 @@ function Spent() {
 /** Every part of the total, so the numbers here add up to it. */
 function Accounts() {
   const { state } = useTreasury();
-  const coming = onItsWay(state);
+  const coming = inTransit(state);
   const going = CHAINS.filter((c) => state.transfers.some((t) => t.domain === c.domain && onItsWay({ transfers: [t] }))).map((c) => c.name);
   const account = (icon: LucideIcon, kind: string, name: string, note: ReactNode, value: bigint | null) => (
     <div key={name} className={`row account-row ${kind}`}>
