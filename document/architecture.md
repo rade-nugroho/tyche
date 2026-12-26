@@ -137,7 +137,8 @@ flowchart TD
         server --> shared
     end
     subgraph si["signer/src"]
-        main["main.rs<br/>commands, keychain"] --> client["client.rs<br/>server, pairing"]
+        main["main.rs<br/>commands, keychain"] --> presence["presence.rs<br/>Touch ID, Windows Hello"]
+        main --> client["client.rs<br/>server, pairing"]
         client --> signing["signing.rs<br/>texts, signatures"]
     end
     fetreasury --> shared

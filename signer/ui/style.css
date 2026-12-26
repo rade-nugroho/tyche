@@ -50,6 +50,7 @@ dd + dt { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line)
 dd span { display: inline-block; margin-inline-end: 0.35em; }
 .banner, #note { padding: 0.75rem 1rem; border-radius: 1rem; }
 .banner { box-sizing: border-box; background: #ffc14d26; color: #ffd88f; }
+#dev { margin-bottom: 1.25rem; }
 #note { margin-bottom: 1.25rem; background: #a8cbe326; color: #cfe3f1; }
 #note.bad { background: #ff9db426; color: #ffc2d0; }
 #note:empty { padding: 0; margin: 0; }
