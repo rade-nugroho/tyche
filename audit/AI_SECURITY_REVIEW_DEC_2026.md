@@ -1,4 +1,4 @@
-# Independent audit, December 2026
+# AI security review, December 2026
 
 **Who did it:** AI reviewers, for the project. No outside firm and no professional auditor took part.
 
