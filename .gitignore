@@ -15,3 +15,6 @@ treasury-owner-key*.json
 test_snapshots/
 # MITRE's ontology, 7 MB. document/mitre/README.md says where to get it
 document/mitre/d3fend.owl
+
+# Stakpak session files
+.stakpak/session*
