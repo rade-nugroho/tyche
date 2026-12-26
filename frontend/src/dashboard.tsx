@@ -163,7 +163,7 @@ function App() {
               await refresh();
               setToken(undefined);
             }} /> : state && isViewer ? <About>There is no treasury here yet. An admin can create it.</About>
-              : state ? <Setup refresh={refresh} />
+              : state ? <Setup isLocal={state.network === "local"} refresh={refresh} />
               : door && <SignedOut key={String(door.isNew)} {...door} code={code} refresh={refresh} />}</div>
           </div>
           <Vault />
