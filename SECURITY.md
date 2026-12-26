@@ -36,6 +36,7 @@ They come through a browser extension, a copy of the page, a hijacked package or
 - **Fill in the missing characters from your own wallet.** The app leaves them out so that a swapped address can't be signed by habit.
 - **Compare the treasury's address** on the page with the one in the signer app before you send money to it.
 - Keep the signer app on a computer where you don't run programs from strangers.
+- **Read the system's question before you give your fingerprint.** It repeats what the signer app is about to sign.
 
 ## What is quantum-safe and what is not
 
@@ -134,6 +135,7 @@ What it does not protect against: someone who controls the server or its files, 
 - **A burn that Circle does not deliver** stays unpaid until someone delivers it on the other chain. If Circle bans the wallet there, nobody can.
 - **Approve wallets only with the page or the signer app.** They refuse a chain they don't know and an address in another chain's format. The contract accepts any 32 bytes, because it does not know every chain's format. The EVM chains share one format, so compare the chain's name too.
 - **A Solana address has no checksum.** The owner approves the wallet's USDC token account. The signer app asks for the wallet's own address and works the account out from it, so take that address from your wallet and not from the page. An owner key in the browser has no such check.
+- **Touch ID guards the signer app, not the key itself.** It stops someone at a computer that you left open. It does not stop a harmful program that gets the key out of the keychain: tying the key to your fingerprint takes a build signed by Apple. The window is missing from screenshots, but a camera still sees the screen.
 - **Changing the owner's key needs a script.** The contract can do it, but neither app has a button.
 - **Signing in has no second factor.** Without a team there is one account, and people who share it can't be told apart. Wrong passwords are counted in memory, so a restart forgets them.
 - **The server does not speak https.** If you must reach it from another computer, put a proxy with https in front that keeps the `Host` header, and set `DOMAIN` to its name ([Deployment](document/deployment.md#on-a-server)). With `DOMAIN` set, the server believes the proxy about who asks, so nobody else may reach its port.

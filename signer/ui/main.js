@@ -56,7 +56,8 @@ let busy = false;
 async function refresh() {
   if (screen === "paper" || busy) return;
   try {
-    const { has_key, server, treasury } = await invoke("view");
+    const { is_dev, has_key, server, treasury } = await invoke("view");
+    $("dev").hidden = !is_dev;
     if (!has_key) return show("start");
     if (!treasury) return show("join");
     groups("treasury", treasury);
