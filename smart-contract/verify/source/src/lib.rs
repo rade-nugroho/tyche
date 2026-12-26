@@ -38,7 +38,7 @@ mod proofs {
         put(POLICY, policy(s.policy));
         let model::Usage { day, sent_today, exposure, returned, transfers } = s.usage;
         put(USAGE, Usage { day, sent_today, exposure, returned, transfers });
-        put(FROZEN, s.frozen);
+        put(FROZEN, s.frozen.map(BytesN::<32>));
     }
     fn load() -> State {
         let Policy { per_transfer, per_day, max_exposure, max_fee } = take(POLICY);
@@ -48,7 +48,7 @@ mod proofs {
             agent: take::<BytesN<32>>(AGENT).0,
             policy: model::Policy { per_transfer, per_day, max_exposure, max_fee },
             usage: model::Usage { day, sent_today, exposure, returned, transfers },
-            frozen: take(FROZEN),
+            frozen: take::<Option<BytesN<32>>>(FROZEN).map(|key| key.0),
         }
     }
     fn outcome(r: Result<(), Error>) -> Outcome {
@@ -67,6 +67,7 @@ mod proofs {
                 Error::InvalidPolicy => model::Error::InvalidPolicy,
                 Error::KeysMustDiffer => model::Error::KeysMustDiffer,
                 Error::AllowanceInUse => model::Error::AllowanceInUse,
+                Error::AgentKeyNotChanged => model::Error::AgentKeyNotChanged,
             }),
         }
     }
@@ -286,10 +287,7 @@ mod proofs {
     #[kani::solver(z3)]
     fn set_frozen_is_the_model() {
         let frozen = kani::any();
-        same(Op::SetFrozen { auth: true, frozen }, || {
-            Treasury::set_frozen(Env, frozen);
-            Ok(())
-        });
+        same(Op::SetFrozen { auth: true, frozen }, || Treasury::set_frozen(Env, frozen));
     }
 
     #[kani::proof]
@@ -361,7 +359,9 @@ mod proofs {
     fn status_shows_the_model() {
         let (s, now) = any_world();
         let got = Treasury::status(Env);
-        assert!(got.owner.0 == s.owner && got.agent.0 == s.agent && got.frozen == s.frozen);
+        assert!(got.owner.0 == s.owner && got.agent.0 == s.agent);
+        assert!(got.frozen == s.frozen.is_some());
+        assert!(got.needs_new_agent == (s.frozen == Some(s.agent)));
         assert!(got.policy == policy(s.policy));
         let model::Usage { day, sent_today, exposure, returned, transfers } =
             model::usage_now(&s, now);

@@ -1,0 +1,46 @@
+name: Proofs
+# They take most of an hour, so they run only when the treasury's rules or their proofs change.
+on:
+  push:
+    paths:
+      - smart-contract/treasury/src/**
+      - smart-contract/verify/**
+      - "!smart-contract/verify/certora/**"
+      - .github/workflows/proofs.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proofs:
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        # The last three put mistakes into the rules, and the proofs must notice each one.
+        run: [./run.sh, python3 mutants.py lean, python3 mutants.py model, python3 mutants.py source]
+    defaults: { run: { working-directory: smart-contract/verify } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install 1.100.1 --profile minimal --target wasm32v1-none && rustup default 1.100.1
+      - name: Get Lean, Z3 and the Stellar CLI
+        run: |
+          mkdir "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP"
+          get() { curl -sSfL --retry 3 -O "https://github.com/$1" && echo "$2  ${1##*/}" | sha256sum -c; }
+          get leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1
+          get Z3Prover/z3/releases/download/z3-4.15.4/z3-4.15.4-x64-glibc-2.39.zip a41b690e89c343931471506cdc6d957b6044a200fd2d240cc017432afdff7d3e
+          get stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz 3b63e324c205273d06bced9a629b8b797b39bd160c75badfc261cebf0fcba67b
+          tar -xf lean-*.tar.zst && unzip -q z3-*.zip && tar -xf stellar-cli-*.tar.gz -C bin
+          # Not Lean's whole folder: it has a clang that breaks Kani.
+          ln -s "$PWD"/lean-*/bin/{lake,lean} "$PWD"/z3-*/bin/z3 bin/
+          echo "$PWD/bin" >> "$GITHUB_PATH"
+      - if: matrix.run != 'python3 mutants.py lean'
+        run: cargo install --locked kani-verifier --version 0.69.0 && cargo kani setup
+      - run: ${{ matrix.run }}

@@ -27,6 +27,7 @@ pub enum Error {
     InvalidPolicy = 110,
     KeysMustDiffer = 111,
     AllowanceInUse = 112,
+    AgentKeyNotChanged = 113,
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -64,7 +65,8 @@ pub struct State {
     pub agent: Key,
     pub policy: Policy,
     pub usage: Usage,
-    pub frozen: bool,
+    /// The agent's key at the last freeze.
+    pub frozen: Option<Key>,
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -146,7 +148,7 @@ pub fn refuse_init(owner: Key, agent: Key, policy: &Policy) -> Option<Error> {
 pub fn new_state(owner: Key, agent: Key, policy: Policy, now: Ledger) -> State {
     let day = now.timestamp / SECONDS_PER_DAY;
     let usage = Usage { day, sent_today: 0, exposure: 0, returned: 0, transfers: 0 };
-    State { owner, agent, policy, usage, frozen: false }
+    State { owner, agent, policy, usage, frozen: None }
 }
 
 /// A refused or aborted call returns before `*s` is written: the host's rollback.
@@ -170,7 +172,10 @@ pub fn step(s: &mut State, now: Ledger, op: Op) -> Outcome {
             if !auth {
                 return Trap;
             }
-            s.frozen = frozen;
+            if !frozen && s.frozen == Some(s.agent) {
+                return Err(Error::AgentKeyNotChanged);
+            }
+            s.frozen = if frozen { Some(s.agent) } else { None };
             Ok
         }
         Op::Freeze { key, signed, valid_until } => {
@@ -237,7 +242,7 @@ fn bridge(
     if sequence != usage.transfers || now > valid_until || valid_until - now > MAX_VALID_LEDGERS {
         return Err(Error::StaleTransfer);
     }
-    if s.frozen {
+    if s.frozen.is_some() {
         return Err(Error::Frozen);
     }
     if amount <= 0 || amount % CCTP_UNIT != 0 || max_fee % CCTP_UNIT != 0 {
@@ -290,10 +295,10 @@ fn freeze(s: &mut State, now: u32, key: Key, signed: bool, valid_until: u32) -> 
     if now > valid_until || valid_until - now > MAX_VALID_LEDGERS {
         return Err(Error::StaleTransfer);
     }
-    if s.frozen {
+    if s.frozen.is_some() {
         return Err(Error::Frozen);
     }
-    s.frozen = true;
+    s.frozen = Some(s.agent);
     Ok
 }
 

@@ -182,6 +182,23 @@ test("only a key that this server has becomes the agent's, and a theft voids the
   assert.equal((await a.send("owner", await order(fromHex(second)), say)).status, 200);
 });
 
+test("a key that was prepared before a freeze never becomes the agent's after it", async () => {
+  await using a = await world();
+  const say = { cookie: a.cookie };
+  const prepare = async () => (await (await a.send("agent-key", {}, say)).json()).agent as string;
+  const order = async (agent: string) => {
+    const call = calls.setAgent(treasury, fromHex(agent));
+    return { call: invokeArgs(call).toXdr("base64"), auth: (await signCall(owner, treasury, call, { passphrase: Networks.STANDALONE, ledger: 1000 })).toXdr("base64") };
+  };
+  const before = await prepare();
+  a.w.frozenAt = Date.now(); // by the owner, who noticed something before the server did
+  assert.equal((await a.send("owner", await order(before), say)).status, 409, "whoever read the agent's key may have read this one");
+  const during = await prepare();
+  assert.notEqual(during, before);
+  assert.notEqual(await prepare(), during, "one that waited here can have been read too");
+  assert.equal((await a.send("owner", await order(await prepare()), say)).status, 200);
+});
+
 test("a session ends with the owner's key that opened it", async () => {
   await using a = await world();
   const look = async () => (await a.send("state", undefined, { cookie: a.cookie })).status;

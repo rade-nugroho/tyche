@@ -64,6 +64,17 @@ pub mod model {
             BytesN([from.pull(), from.pull()])
         }
     }
+    impl<T: Words> Words for Option<T> {
+        fn put(&self, to: &mut Cursor) {
+            to.push(self.is_some() as u128);
+            if let Some(value) = self {
+                value.put(to)
+            }
+        }
+        fn take(from: &mut Cursor) -> Self {
+            (from.pull() != 0).then(|| T::take(from))
+        }
+    }
     impl Words for Address {
         fn put(&self, to: &mut Cursor) {
             to.push(self.0)

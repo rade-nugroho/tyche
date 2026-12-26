@@ -222,6 +222,14 @@ impl World {
         self.order(&self.treasury, "set_frozen", (frozen,).into_val(&self.env));
         TreasuryClient::new(&self.env, &self.treasury).set_frozen(&frozen);
     }
+    /// The owner gives the agent another key, without which the treasury refuses this.
+    fn unfreeze(&mut self) {
+        self.agent = Key::new(5);
+        let hash = self.agent.hash(&self.env);
+        self.order(&self.treasury, "set_agent", (hash.clone(),).into_val(&self.env));
+        TreasuryClient::new(&self.env, &self.treasury).set_agent(&hash);
+        self.freeze(false);
+    }
 }
 
 #[test]
@@ -496,16 +504,35 @@ fn a_payment_does_not_outgrow_an_order_the_owner_prepared() {
 
 #[test]
 fn a_freeze_of_the_treasury_stops_the_purse_too() {
-    let w = World::new();
+    let mut w = World::new();
     w.freeze(true);
     assert_eq!(w.why(&w.shop, 1), Err(Some(Error::Frozen)));
     assert!(!w.pay(1));
     // The owner still gets the money out.
     w.take_back().unwrap();
     assert_eq!(w.balance(&w.purse), 0);
-    w.freeze(false);
+    w.unfreeze();
     w.env.as_contract(&w.issuer, || StellarAssetClient::new(&w.env, &w.usdc).mint(&w.purse, &USDC));
     assert!(w.pay(1));
+}
+
+/// The network lets a payment wait for months, and the purse is not told how long.
+#[test]
+fn no_payment_signed_before_a_freeze_lands_after_it() {
+    let mut w = World::new();
+    let (now, later) = (w.env.ledger().sequence(), 1_000_000);
+    w.env.ledger().set_sequence_number(later);
+    let stolen = w.entry(&w.agent, &w.purse, PAY_CONTEXT, w.payment(&w.shop, USDC));
+    w.env.ledger().set_sequence_number(now);
+    w.freeze(true);
+    w.order(&w.treasury, "set_frozen", (false,).into_val(&w.env));
+    let refused = TreasuryClient::new(&w.env, &w.treasury).try_set_frozen(&false);
+    assert_eq!(refused, Err(Ok(treasury::Error::AgentKeyNotChanged)));
+    w.unfreeze();
+    w.env.ledger().set_sequence_number(later);
+    assert!(!w.submit(stolen, &w.shop, USDC));
+    assert_eq!(w.balance(&w.shop), 0);
+    assert!(w.pay(USDC));
 }
 
 #[test]

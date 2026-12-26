@@ -59,6 +59,7 @@ fn error(e: Error) -> Outcome {
         Error::InvalidPolicy => model::Error::InvalidPolicy,
         Error::KeysMustDiffer => model::Error::KeysMustDiffer,
         Error::AllowanceInUse => model::Error::AllowanceInUse,
+        Error::AgentKeyNotChanged => model::Error::AgentKeyNotChanged,
     };
     assert_eq!(e as u32, same as u32);
     Outcome::Err(same)
@@ -91,7 +92,7 @@ fn seen(o: Outcome) -> Outcome {
     }
 }
 
-/// 0 = ok, 101..=112 = contract error, 99 = the host aborted.
+/// 0 = ok, 101..=113 = contract error, 99 = the host aborted.
 fn code(o: Outcome) -> u32 {
     match seen(o) {
         Outcome::Ok => 0,
@@ -100,7 +101,12 @@ fn code(o: Outcome) -> u32 {
     }
 }
 
-fn state(s: &Status) -> State {
+fn state(env: &Env, id: &Address) -> State {
+    let s = TreasuryClient::new(env, id).status();
+    let frozen: Option<BytesN<32>> =
+        env.as_contract(id, || env.storage().instance().get(&DataKey::Frozen).unwrap());
+    assert_eq!(s.frozen, frozen.is_some());
+    assert_eq!(s.needs_new_agent, frozen.as_ref() == Some(&s.agent));
     let Policy { per_transfer, per_day, max_exposure, max_fee } = s.policy;
     let Usage { day, sent_today, exposure, returned, transfers } = s.usage;
     State {
@@ -108,7 +114,7 @@ fn state(s: &Status) -> State {
         agent: words(&s.agent),
         policy: model::Policy { per_transfer, per_day, max_exposure, max_fee },
         usage: model::Usage { day, sent_today, exposure, returned, transfers },
-        frozen: s.frozen,
+        frozen: frozen.as_ref().map(words),
     }
 }
 
@@ -171,7 +177,7 @@ fn contract_and_model_agree_on_every_step() {
             max_fee: p.max_fee,
         };
         let mut m = model::init(words(&ids[0]), words(&ids[1]), policy, first).unwrap();
-        assert_eq!(state(&w.client().status()), m);
+        assert_eq!(state(&w.env, &w.id), m);
         writeln!(
             trace,
             "init 1 2 {} {} {} {} {} {}",
@@ -231,7 +237,13 @@ fn contract_and_model_agree_on_every_step() {
                 }
             };
             let c = w.client();
-            let (name, op, got, line): (&str, Option<Op>, Outcome, String) = match r.below(23) {
+            // An owner who wants to go on after a freeze changes the agent's key and then
+            // unfreezes. Without this, most calls would only meet the freeze.
+            let kind = match m.frozen {
+                Some(key) if r.one_in(4) => [15, 19][(key == m.agent) as usize],
+                _ => r.below(23),
+            };
+            let (name, op, got, line): (&str, Option<Op>, Outcome, String) = match kind {
                 0..=10 => {
                     let left_today =
                         m.policy.per_day.saturating_sub(model::usage_now(&m, now).sent_today);
@@ -399,7 +411,7 @@ fn contract_and_model_agree_on_every_step() {
                 15 | 16 => {
                     let frozen = r.one_in(8);
                     sign("set_frozen", (frozen,).into_val(&w.env));
-                    let got = done(c.try_set_frozen(&frozen).is_ok());
+                    let got = answer(c.try_set_frozen(&frozen));
                     (
                         "set_frozen",
                         Some(Op::SetFrozen { auth, frozen }),
@@ -511,7 +523,7 @@ fn contract_and_model_agree_on_every_step() {
             } else {
                 *tally.entry(format!("{name:<14} {got:?}")).or_insert(0u32) += 1;
             }
-            let after = state(&w.client().status());
+            let after = state(&w.env, &w.id);
             assert_eq!(after, shown(&m, now), "{at}: {line}");
             for (d, yes) in approved.into_iter().enumerate() {
                 let (domain, recipient) = destination(&w, d);
@@ -536,7 +548,7 @@ fn contract_and_model_agree_on_every_step() {
                 u.exposure,
                 u.returned,
                 u.transfers,
-                flag(after.frozen),
+                after.frozen.map_or(0, id),
                 flag(approved[0]),
                 flag(approved[1]),
             )
@@ -588,7 +600,7 @@ fn contract_and_model_agree_on_the_constructor() {
                 Ok(path) => env.register(std::fs::read(path).unwrap().as_slice(), args),
                 Err(_) => env.register(Treasury, args),
             };
-            state(&TreasuryClient::new(&env, &id).status())
+            state(&env, &id)
         }));
         assert_eq!(got.ok(), want.ok(), "{l:?}");
         refused += want.is_err() as u32;

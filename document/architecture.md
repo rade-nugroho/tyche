@@ -389,7 +389,7 @@ flowchart TD
     event -->|"not visible yet"| wait(["Send nothing, look again"])
     event -->|no| alarm
     alarm --> freeze["Sign freeze with the agent's key,<br/>and try until it works"]
-    freeze --> hold(["Send nothing until<br/>the owner unfreezes"])
+    freeze --> hold(["Send nothing until the owner<br/>changes the key and unfreezes"])
 ```
 
 The freeze limits the damage, but does not undo it: a thief can take the rest of the day's limit before it lands. [SECURITY.md](../SECURITY.md#in-an-emergency) says what the owner does next.
@@ -520,6 +520,7 @@ All from December 2026.
 | The treasury is its own account (`__check_auth`) | The owner can use any token function, such as a plain `transfer`, with an ML-DSA signature | A vault with its own withdraw function: more code to get wrong |
 | The agent never signs for the account. `bridge` and `freeze` check its signature themselves | Stellar keeps one list of used nonces per account. An agent that signs for the account could cancel the owner's pending transactions. Our own audit found that | Two signers in `__check_auth`, which was the first version |
 | The contract enforces the limits | The server and the AI model can be hacked or wrong | Checks in the backend only |
+| Unfreezing takes a new agent key | A signature can't be taken back, and whoever had the old key can have signed for any later time. The purse asks the treasury for the key, so this covers it too | A shorter life for each signature: a thief signs one for every hour to come. A reminder on the page, which an owner in a hurry skips |
 | `max_exposure` limits the money outside Stellar | Money on other chains is not quantum-safe, and the contract can't see it | Daily limits alone, which let the total outside grow without end |
 | The owner records returns as a lifetime total | Signing the same return twice then counts once | Recording each amount, which counted a retry twice |
 | The fixed rule sets a range, and the model only picks a number in it | The model can't choose an address or go over the range, whatever it reads | Letting the model build transactions |

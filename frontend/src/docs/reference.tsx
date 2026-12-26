@@ -230,7 +230,8 @@ console.log(await answer.json());`}</Code>
           <Endpoint method="POST" path="/api/agent-key" />
           <P>
             Prepares a new key for the agent and returns its hash. Send an empty object. Nothing changes until the owner
-            signs <C>set_agent</C> with that hash. The old key stops working in that moment.
+            signs <C>set_agent</C> with that hash. The old key stops working in that moment. Asking again makes another
+            key, and only the last one counts.
           </P>
           <Fields title="Get" rows={[["agent", "string", "SHA-256 hash of the new public key, in hex."]]} />
         </>
@@ -289,7 +290,7 @@ console.log(await answer.json());`}</Code>
             [<C>freeze(valid_until, signature)</C>, "Agent", "Stops refills when someone else uses the agent's key. Only the owner can undo it."],
             [<C>set_policy(policy)</C>, "Owner", "Replaces the limits."],
             [<C>set_destination(domain, recipient, approved)</C>, "Owner", "Approves a wallet on another chain, or removes it."],
-            [<C>set_frozen(frozen)</C>, "Owner", "Stops or allows refills. The owner can still withdraw."],
+            [<C>set_frozen(frozen)</C>, "Owner", "Stops or allows refills. Allows them only once the agent has another key. The owner can still withdraw."],
             [<C>record_return(total)</C>, "Owner", "Records how much was spent or sent back since the start. It can't go down."],
             [<C>withdraw_all(to)</C>, "Owner", "Sends all the USDC that is there when it lands to a Stellar address."],
             [<C>set_agent(agent)</C>, "Owner", "Gives the agent another key."],
@@ -435,7 +436,7 @@ pub struct Signature {
             [<C>UnknownSigner</C>, "This key may not sign for that.", <>Compare the key's hash with <C>status.owner</C>.</>],
             [<C>InvalidSignature</C>, "The signature doesn't match.", "Check the signed bytes and the context."],
             [<C>StaleTransfer</C>, "The agent's signature was used before, has expired or is good for too long.", "Read the state and sign again."],
-            [<C>Frozen</C>, "Refills are frozen, by the owner or by the agent.", "Unfreeze, if you are the owner."],
+            [<C>Frozen</C>, "Refills are frozen, by the owner or by the agent.", "Change the agent's key and unfreeze, if you are the owner."],
             [<C>InvalidAmount</C>, <>The amount is zero or below, a transfer or its fee is not a multiple of 10, or the recorded total is not higher than before, or it is more than went out. For <C>withdraw_all</C>: the treasury is empty.</>, <>Compare it with <C>status.usage</C>.</>],
             [<C>DestinationNotApproved</C>, "The owner never approved this wallet.", "Approve it first."],
             [<C>FeeTooHigh</C>, "The bridge asks for more than the owner allows, or for over a tenth of the amount.", <>Wait, or raise <C>max_fee</C>.</>],
@@ -445,6 +446,7 @@ pub struct Signature {
             [<C>InvalidPolicy</C>, "A limit is negative.", "Use zero or more."],
             [<C>KeysMustDiffer</C>, "Owner and agent would have the same key.", "Make a new key for one of them."],
             [<C>AllowanceInUse</C>, "Circle's contract still has an allowance that the owner gave it by hand.", "Use it up, let it run out or set it to zero."],
+            [<C>AgentKeyNotChanged</C>, "The agent still has the key it had when refills were frozen.", <>Give it a new one with <C>set_agent</C>, then unfreeze.</>],
           ]} />
           <P>
             The purse uses some of the same names, and these: <C>NotAPayment</C> (anything but one plain USDC

@@ -59,7 +59,7 @@ All of them need a session. A viewer's opens only the ones with `GET`. The one e
 | POST | `/api/pay` | The agent gets a web address, and pays for it over x402 when it costs money. Body: `url` | A payee the owner approved, and room in the purse's limits |
 | POST | `/api/request` | Leaves a call for the signer app. Body: `call` | |
 | POST | `/api/owner` | Sends a call that the owner signed. Body: `call` and `auth` | The owner's signature |
-| POST | `/api/agent-key` | Prepares a new agent key and returns its hash. It works only after the owner signs `set_agent` | |
+| POST | `/api/agent-key` | Makes a new agent key each time and returns its hash. It works only after the owner signs `set_agent` | |
 | POST | `/api/attack` | For tests: tries an attack against the live contract without sending it. Body: `kind` | |
 | POST | `/api/demo/spend` | For demos: a wallet spends money. Body: `amount` in USDC, and `domain`, the chain's number (the first wallet without it) | The local network |
 

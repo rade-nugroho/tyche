@@ -168,6 +168,8 @@ const transfer = async (seed: string) => signTransfer(keyFromSeed(fromHex(seed))
   sequence: BigInt(s.status.usage.transfers), ledger: (await chain.server.getLatestLedger()).sequence,
 });
 const oldSeed: string = saved().agentSeed;
+assert.equal((await as(owner, (t) => calls.setFrozen(t, false))).error, "AgentKeyNotChanged");
+pass("the owner can't unfreeze with the agent's old key");
 const { agent } = await api("agent-key", {});
 await must("owner gives the agent a new key", (t) => calls.setAgent(t, fromHex(agent)), (s) => s.status.agent === agent);
 await must("owner unfreezes", (t) => calls.setFrozen(t, false), (s) => !s.status.frozen);
@@ -180,6 +182,8 @@ const { hash: stopped } = await chain.submit(payer, stop);
 s = await api("state");
 assert.ok(s.status.frozen);
 pass("the agent's key freezes", `ledger ${(await chain.server.getTransaction(stopped) as any).ledger}  ${stopped}`);
+const third = (await api("agent-key", {})).agent;
+await must("owner gives the agent a third key", (t) => calls.setAgent(t, fromHex(third)), (s) => s.status.agent === third);
 await must("owner unfreezes again", (t) => calls.setFrozen(t, false), (s) => !s.status.frozen);
 
 // ---------- the money ----------

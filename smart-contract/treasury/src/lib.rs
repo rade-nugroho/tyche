@@ -62,6 +62,8 @@ pub enum Error {
     KeysMustDiffer = 111,
     /// The owner gave the messenger an allowance by hand, and it is not used up.
     AllowanceInUse = 112,
+    /// The agent still has the key it had when transfers were frozen.
+    AgentKeyNotChanged = 113,
 }
 
 /// All amounts are in Stellar USDC units (7 decimals).
@@ -118,6 +120,8 @@ pub struct Status {
     pub policy: Policy,
     pub usage: Usage,
     pub frozen: bool,
+    /// Unfreezing is refused until the agent has another key.
+    pub needs_new_agent: bool,
 }
 
 #[contracttype]
@@ -135,6 +139,7 @@ enum DataKey {
     Messenger,
     Policy,
     Usage,
+    /// The agent's key at the last freeze. `None` while not frozen.
     Frozen,
     Destination(u32, BytesN<32>),
 }
@@ -229,7 +234,7 @@ impl Treasury {
         store.set(&DataKey::Usdc, &usdc);
         store.set(&DataKey::Messenger, &messenger);
         store.set(&DataKey::Policy, &policy);
-        store.set(&DataKey::Frozen, &false);
+        store.set(&DataKey::Frozen, &None::<BytesN<32>>);
         // Stored now so the first transfer does not make the state bigger than
         // a transaction the owner prepared before it allows for.
         let day = env.ledger().timestamp() / SECONDS_PER_DAY;
@@ -266,7 +271,7 @@ impl Treasury {
         {
             return Err(Error::StaleTransfer);
         }
-        if get::<bool>(&env, &DataKey::Frozen) {
+        if frozen_key(&env).is_some() {
             return Err(Error::Frozen);
         }
         if amount <= 0 || amount % CCTP_UNIT != 0 || max_fee % CCTP_UNIT != 0 {
@@ -340,13 +345,19 @@ impl Treasury {
         DestinationSet { domain, recipient, approved }.publish(&env);
     }
 
-    /// Owner only. Stops `bridge`; the owner can still withdraw. If the agent's
-    /// key was stolen, change it before unfreezing: whoever had it can have
-    /// signed transfers for any later time.
-    pub fn set_frozen(env: Env, frozen: bool) {
+    /// Owner only. Stops `bridge`; the owner can still withdraw. It starts again
+    /// only with another agent key: whoever had the old one can have signed
+    /// transfers, and payments from the purse, for any later time. So never give
+    /// the agent an old key back.
+    pub fn set_frozen(env: Env, frozen: bool) -> Result<(), Error> {
         authorize(&env);
-        env.storage().instance().set(&DataKey::Frozen, &frozen);
+        let agent = get(&env, &DataKey::Agent);
+        if !frozen && frozen_key(&env).as_ref() == Some(&agent) {
+            return Err(Error::AgentKeyNotChanged);
+        }
+        env.storage().instance().set(&DataKey::Frozen, &frozen.then_some(agent));
         FrozenSet { frozen }.publish(&env);
+        Ok(())
     }
 
     /// Owner only. Sends `to` all the USDC that is here when this lands. A plain
@@ -369,11 +380,9 @@ impl Treasury {
     /// stop `bridge`: unfreezing, withdrawing and changing the key stay with the
     /// owner. Checked here and not with `require_auth` for the same reason as in
     /// [`Treasury::bridge`].
-    ///
-    /// Until `valid_until`, anyone can send the signature again after an
-    /// unfreeze. Changing the agent's key first ends that.
     pub fn freeze(env: Env, valid_until: u32, signature: Signature) -> Result<(), Error> {
-        if key_hash(&env, &signature.public_key) != get::<BytesN<32>>(&env, &DataKey::Agent) {
+        let agent = key_hash(&env, &signature.public_key);
+        if agent != get::<BytesN<32>>(&env, &DataKey::Agent) {
             return Err(Error::UnknownSigner);
         }
         let message = (env.current_contract_address(), valid_until).to_xdr(&env);
@@ -384,10 +393,10 @@ impl Treasury {
         if now > valid_until || valid_until - now > MAX_VALID_LEDGERS {
             return Err(Error::StaleTransfer);
         }
-        if get::<bool>(&env, &DataKey::Frozen) {
+        if frozen_key(&env).is_some() {
             return Err(Error::Frozen);
         }
-        env.storage().instance().set(&DataKey::Frozen, &true);
+        env.storage().instance().set(&DataKey::Frozen, &Some(agent));
         FrozenSet { frozen: true }.publish(&env);
         Ok(())
     }
@@ -443,14 +452,16 @@ impl Treasury {
     }
 
     pub fn status(env: Env) -> Status {
+        let (agent, frozen) = (get(&env, &DataKey::Agent), frozen_key(&env));
         Status {
             owner: get(&env, &DataKey::Owner),
-            agent: get(&env, &DataKey::Agent),
+            needs_new_agent: frozen.as_ref() == Some(&agent),
+            frozen: frozen.is_some(),
+            agent,
             usdc: get(&env, &DataKey::Usdc),
             messenger: get(&env, &DataKey::Messenger),
             policy: get(&env, &DataKey::Policy),
             usage: usage_now(&env),
-            frozen: get(&env, &DataKey::Frozen),
         }
     }
 
@@ -506,6 +517,10 @@ fn extend_destination(env: &Env, key: &DataKey) {
 
 fn get<T: soroban_sdk::TryFromVal<Env, soroban_sdk::Val>>(env: &Env, key: &DataKey) -> T {
     env.storage().instance().get(key).unwrap()
+}
+
+fn frozen_key(env: &Env) -> Option<BytesN<32>> {
+    get(env, &DataKey::Frozen)
 }
 
 fn key_hash(env: &Env, public_key: &BytesN<1952>) -> BytesN<32> {

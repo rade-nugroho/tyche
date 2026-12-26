@@ -63,6 +63,8 @@ interface Saved {
   agentSeed: string;
   /** Waits here until the owner gives it the agent's place. */
   nextAgentSeed?: string;
+  /** Transfers were frozen when that one was made. */
+  isNextFrozen?: boolean;
   treasury?: string;
   /**
    * Every account this server ever sent to. The treasury may still approve old ones. Those on Base have no chain number
@@ -545,11 +547,12 @@ async function fromPurse(s: Status, to: string, amount: bigint) {
 /** What the page asks the owner's signer app to sign, and how that ended. */
 let request: { call: string; answer?: string } | undefined;
 /** Throws unless the owner's order `call` is one that this server passes on. */
-function needGoodOrder(call: Call, usdc: string) {
-  const why = refusal(call, saved.treasury!, usdc, saved.purse);
+function needGoodOrder(call: Call, s: Status) {
+  const why = refusal(call, saved.treasury!, s.usdc, saved.purse);
   if (why) throw new BadRequest(why);
   // The contract takes any key for the agent. With one that is not this server's, the alarm for thefts would be blind.
-  const keys = [agent, ...(saved.nextAgentSeed ? [keyFromSeed(fromHex(saved.nextAgentSeed))] : [])];
+  // And whoever made the owner freeze may have read one that already waited here.
+  const keys = [agent, ...(saved.nextAgentSeed && (saved.isNextFrozen || !s.frozen) ? [keyFromSeed(fromHex(saved.nextAgentSeed))] : [])];
   if (call.fn === "set_agent" && !keys.some((key) => toHex(keyHash(key.publicKey)) === toHex(scValToNative(call.args[0]))))
     throw new BadRequest("This server does not have that key for the agent. Ask it for a new one.", 409);
 }
@@ -688,10 +691,14 @@ export const routes: Record<string, (body: any, req: IncomingMessage, res: Serve
     needPurse();
     return withPurse((w) => pay(String(body.url), w));
   },
-  /** Prepares a new agent key. It does nothing until the owner signs its hash into the treasury. */
+  /**
+   * Prepares a new agent key. It does nothing until the owner signs its hash into the treasury. Another one each time,
+   * because whoever has read the agent's key may also have read one that waited here.
+   */
   async "POST /api/agent-key"() {
     needTreasury();
-    saved.nextAgentSeed ??= randomSeed();
+    saved.isNextFrozen = (await status()).frozen;
+    saved.nextAgentSeed = randomSeed();
     save();
     return { agent: toHex(keyHash(keyFromSeed(fromHex(saved.nextAgentSeed)).publicKey)) };
   },
@@ -712,7 +719,7 @@ export const routes: Record<string, (body: any, req: IncomingMessage, res: Serve
     } catch {
       throw new BadRequest("the signer app does not sign this");
     }
-    needGoodOrder(order, (await status()).usdc);
+    needGoodOrder(order, await status());
     request = { call };
     return {};
   },
@@ -731,7 +738,7 @@ export const routes: Record<string, (body: any, req: IncomingMessage, res: Serve
       throw new BadRequest("auth and call must be base64 XDR");
     }
     const s = await status();
-    needGoodOrder(call, s.usdc);
+    needGoodOrder(call, s);
     // Calls are sent one at a time, so nothing gets in line that the owner did not sign or that would fail.
     if (!ownerSigned(entry, call, saved.treasury!, s.owner, config.passphrase)) throw new chain.Rejected("UnknownSigner");
 

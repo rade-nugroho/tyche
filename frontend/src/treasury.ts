@@ -25,6 +25,7 @@ export interface State {
     agent: string;
     usdc: string;
     frozen: boolean;
+    needs_new_agent?: boolean;
     policy: Record<keyof Policy, string>;
     usage: { sent_today: string; exposure: string; returned: string; transfers: string };
   };
@@ -245,6 +246,7 @@ const REASONS: Record<string, string> = {
   InvalidSignature: "The ML-DSA signature is not valid.",
   KeysMustDiffer: "The agent and the owner need different keys.",
   AllowanceInUse: "Circle's contract still has an allowance that the owner gave it.",
+  AgentKeyNotChanged: "Change the agent's key first, then unfreeze.",
   NotAPayment: "The agent may only make USDC payments.",
   PayeeNotApproved: "The owner never approved this payee.",
   OverPaymentLimit: "This is more than one payment may be.",

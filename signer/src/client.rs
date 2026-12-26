@@ -17,7 +17,7 @@ const TESTNET_USDC: &str = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQ
 /// Circle's bridge on testnet.
 const TESTNET_MESSENGER: &str = "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP";
 /// The SHA-256 of the treasury contract that this app was written for. The README has it too, and CI builds it.
-const TREASURY_WASM: &str = "de2deaa4afbccec385408725870b2ccfa1c0760aa7bd2e46ac5cb53acbfa0eb7";
+const TREASURY_WASM: &str = "2a64b711ad263b0389b4590e32d954063ad60baa0bba6037ca40c37e13ec624f";
 
 /// The same for the agent's purse.
 const PURSE_WASM: &str = "785ec2e93ad081bd8a30daeb7a697b7b137d1590d6a57ac8b16dd7368aa9a0b5";
@@ -329,7 +329,7 @@ mod tests {
         }
     }
 
-    /// The treasury in the README, as Stellar's testnet has it.
+    /// The treasury in the README, as Stellar's testnet has it. Its code is older than this app's.
     const REAL: &str = "CCTPQF7HL2HFQ74JIWOEXCWACVT3KNGOQGR43GGVBJNBFWB5YUFK3AIM";
     const REAL_ENTRY: &str = include_str!("treasury.xdr");
 
@@ -355,7 +355,10 @@ mod tests {
 
     #[test]
     fn only_our_contract_with_circles_bridge_is_accepted() {
-        let real = Contract::read(REAL_ENTRY.trim(), REAL).unwrap();
+        let ours = |i: &mut stellar_xdr::ScContractInstance| {
+            i.executable = ContractExecutable::Wasm(TREASURY_WASM.parse().unwrap())
+        };
+        let real = Contract::read(&changed(ours), REAL).unwrap();
         let Some(ScVal::Bytes(owner)) = real.setting("Owner") else { panic!() };
         let owner = hex::encode(owner.as_slice());
         real.check_treasury(&owner).unwrap();
@@ -363,11 +366,11 @@ mod tests {
 
         let refusal = |entry: String| Contract::read(&entry, REAL).and_then(|c| c.check_treasury(&owner)).unwrap_err();
         let stranger = || ScVal::Address(REAL.parse().unwrap());
-        assert!(refusal(changed(|i| set(i, "Messenger", stranger()))).contains("bridge is not Circle's"));
-        assert!(refusal(changed(|i| set(i, "Usdc", stranger()))).contains("Circle's USDC"));
-        assert!(refusal(changed(|i| i.executable = ContractExecutable::Wasm(stellar_xdr::Hash([7; 32])))).contains("does not run the contract"));
+        assert!(refusal(REAL_ENTRY.trim().into()).contains("does not run the contract"), "it can be unfrozen with a stolen key");
+        assert!(refusal(changed(|i| { ours(i); set(i, "Messenger", stranger()) })).contains("bridge is not Circle's"));
+        assert!(refusal(changed(|i| { ours(i); set(i, "Usdc", stranger()) })).contains("Circle's USDC"));
         assert!(refusal(changed(|i| i.executable = ContractExecutable::StellarAsset)).contains("no code of its own"));
-        assert!(refusal(changed(|i| i.storage = None)).contains("another key"));
+        assert!(refusal(changed(|i| { ours(i); i.storage = None })).contains("another key"));
         assert!(refusal("junk".into()).contains("damaged"));
         assert!(Contract::read(REAL_ENTRY.trim(), TESTNET_MESSENGER).err().unwrap().contains("another contract"));
     }

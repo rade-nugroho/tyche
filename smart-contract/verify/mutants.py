@@ -61,15 +61,15 @@ M = {
         "source": ("transfers || now > valid_until || valid_until", "transfers || valid_until"),
     },
     "bridge ignores the freeze": {
-        "lean": ("else if s.frozen then (s, .err .frozen)\n  else if t.amount", "else if False then (s, .err .frozen)\n  else if t.amount"),
-        "model": ("""    if s.frozen {
+        "lean": ("else if s.frozen ≠ none then (s, .err .frozen)\n  else if t.amount", "else if False then (s, .err .frozen)\n  else if t.amount"),
+        "model": ("""    if s.frozen.is_some() {
         return Err(Error::Frozen);
     }
     if amount""", """    if false {
         return Err(Error::Frozen);
     }
     if amount"""),
-        "source": ("""if get::<bool>(&env, &DataKey::Frozen) {
+        "source": ("""if frozen_key(&env).is_some() {
             return Err(Error::Frozen);
         }
         if amount""", """if false {
@@ -78,20 +78,30 @@ M = {
         if amount"""),
     },
     "freeze unfreezes": {
-        "lean": ("({ s with frozen := true }, .ok)", "({ s with frozen := false }, .ok)"),
-        "model": ("s.frozen = true;", "s.frozen = false;"),
-        "source": ("set(&DataKey::Frozen, &true);", "set(&DataKey::Frozen, &false);"),
+        "lean": ("({ s with frozen := some s.agent }, .ok)", "({ s with frozen := none }, .ok)"),
+        "model": ("s.frozen = Some(s.agent);", "s.frozen = None;"),
+        "source": ("set(&DataKey::Frozen, &Some(agent));", "set(&DataKey::Frozen, &None::<BytesN<32>>);"),
     },
     "freeze signature never expires": {
         "lean": ("else if l.sequence > validUntil ∨ validUntil - l.sequence > 720 then", "else if False then"),
-        "model": ("if now > valid_until || valid_until - now > MAX_VALID_LEDGERS {\n        return Err(Error::StaleTransfer);\n    }\n    if s.frozen {\n        return Err(Error::Frozen);\n    }\n    s.frozen",
-                  "if s.frozen {\n        return Err(Error::Frozen);\n    }\n    s.frozen"),
+        "model": ("if now > valid_until || valid_until - now > MAX_VALID_LEDGERS {\n        return Err(Error::StaleTransfer);\n    }\n    if s.frozen.is_some() {\n        return Err(Error::Frozen);\n    }\n    s.frozen",
+                  "if s.frozen.is_some() {\n        return Err(Error::Frozen);\n    }\n    s.frozen"),
         "source": ("if now > valid_until || valid_until - now > MAX_VALID_LEDGERS {", "if false {"),
     },
     "anyone can unfreeze": {
-        "lean": ("| .setFrozen auth frozen => if ¬ auth then (s, .trap)", "| .setFrozen auth frozen => if ¬ auth ∧ frozen then (s, .trap)"),
+        "lean": ("| .setFrozen auth frozen =>\n    if ¬ auth then (s, .trap)", "| .setFrozen auth frozen =>\n    if ¬ auth ∧ frozen then (s, .trap)"),
         "model": ("Op::SetFrozen { auth, frozen } => {\n            if !auth {", "Op::SetFrozen { auth, frozen } => {\n            if !auth && frozen {"),
-        "source": ("pub fn set_frozen(env: Env, frozen: bool) {\n        authorize(&env);", "pub fn set_frozen(env: Env, frozen: bool) {\n        if frozen { authorize(&env); }"),
+        "source": ("pub fn set_frozen(env: Env, frozen: bool) -> Result<(), Error> {\n        authorize(&env);", "pub fn set_frozen(env: Env, frozen: bool) -> Result<(), Error> {\n        if frozen { authorize(&env); }"),
+    },
+    "the old agent key may go on after a freeze": {
+        "lean": ("else if ¬ frozen ∧ s.frozen = some s.agent then", "else if False then"),
+        "model": ("if !frozen && s.frozen == Some(s.agent) {", "if false {"),
+        "source": ("if !frozen && frozen_key", "if false && frozen_key"),
+    },
+    "a second freeze forgets the key": {
+        "lean": ("if frozen then some s.agent else none", "if frozen ∧ s.frozen = none then some s.agent else none"),
+        "model": ("s.frozen = if frozen {", "s.frozen = if frozen && s.frozen.is_none() {"),
+        "source": ("&frozen.then_some(agent)", "&(frozen && frozen_key(&env).is_none()).then_some(agent)"),
     },
     "the owner's allowance is replaced": {
         "lean": ("else if inUse then", "else if False then"),

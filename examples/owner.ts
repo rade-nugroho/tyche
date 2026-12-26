@@ -23,6 +23,7 @@ if (!treasury) stop(state.error ?? "This server has no treasury yet.");
 
 const actions: Record<string, () => Call> = {
   freeze: () => calls.setFrozen(treasury, true),
+  // Refused until the agent's key was changed, on the page under Agent & rules.
   unfreeze: () => calls.setFrozen(treasury, false),
   // approve <chain>
   approve: () => {

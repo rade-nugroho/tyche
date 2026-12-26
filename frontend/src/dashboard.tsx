@@ -251,6 +251,7 @@ function Header({ here, offline }: { here: Name; offline: ReactNode }) {
   const { busy, act, trouble } = useAct(refresh);
   const { frozen } = state.status;
   const stolen = alarm(state), isRenewed = stolen?.startsWith("The agent has a new key");
+  const needsKey = state.status.needs_new_agent || (stolen && !isRenewed);
   // Offline, frozen and stolen have a banner of their own.
   const [words, look] = offline || frozen || stolen ? []
     : !hasApproved(state) ? (["Needs approval", "warning"] as const)
@@ -283,15 +284,15 @@ function Header({ here, offline }: { here: Name; offline: ReactNode }) {
         </div>
       </HStack>
       {offline}
-      {stolen && <Banner status={isRenewed ? "success" : "error"} title={`${stolen}.`} endContent={!isRenewed && <RenewAgent />} />}
+      {stolen && <Banner status={isRenewed ? "success" : "error"} title={`${stolen}.`} endContent={!isRenewed && !frozen && <RenewAgent />} />}
       {frozen && (
         <Banner
           status="info"
           title="Transfers are frozen"
-          description={stolen && !isRenewed
-            ? "Change the agent's key before you unfreeze. You can still withdraw."
+          description={needsKey
+            ? "Change the agent's key, then unfreeze. Nothing that was signed with the old key works after that. You can still withdraw."
             : "The agent sends nothing until you unfreeze. You can still withdraw."}
-          endContent={canAct && (
+          endContent={needsKey ? <RenewAgent /> : canAct && (
             <Button
               label="Unfreeze transfers"
               size="sm"

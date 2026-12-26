@@ -56,6 +56,8 @@ export interface Status {
   policy: Policy;
   usage: { day: bigint; sent_today: bigint; exposure: bigint; returned: bigint; transfers: bigint };
   frozen: boolean;
+  /** Unfreezing is refused until the agent has another key. Treasuries made before 27 December 2026 have neither. */
+  needs_new_agent?: boolean;
 }
 
 /** What the agent may pay out of its purse. */
@@ -92,6 +94,7 @@ export const ERRORS = [
   "InvalidPolicy",
   "KeysMustDiffer",
   "AllowanceInUse",
+  "AgentKeyNotChanged",
 ];
 /** The same for the purse. */
 export const PURSE_ERRORS = [
@@ -181,7 +184,7 @@ export function describe({ contract, fn, args }: Call): string {
       return c ? `Let the agent send money to ${wallet}.` : `Stop the agent from sending money to ${wallet}.`;
     }
     case "set_frozen":
-      return a ? "Freeze transfers." : "Unfreeze transfers. If someone may have the agent's key, change that key first.";
+      return a ? "Freeze transfers." : "Unfreeze transfers. This works only after the agent's key was changed.";
     case "set_agent":
       return `Give the agent a new key, ${toHex(a)}. Its old key stops working.`;
     case "record_return":
