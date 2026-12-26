@@ -32,7 +32,7 @@ export const guide: Record<string, Page> = {
       { id: "words", title: "Four words to know", body: (
         <Facts head={["Word", "What it means"]} rows={[
           ["Treasury", "A contract on Stellar that holds your USDC. It has its own address, like a wallet."],
-          ["Owner key", "The key that controls everything. It belongs in the signer app on your computer. For a demo it can live in your browser instead."],
+          ["Owner key", "The key that controls everything. It belongs in the signer app on your computer. Only on a local network can the page make one in your browser."],
           ["Agent", "The program that sends refills. It has its own key, which can't withdraw, change limits or pick another wallet. If someone else uses that key, the agent freezes transfers."],
           ["Outside", "Money that left Stellar and is not recorded as spent yet. Refills stop when too much is outside."],
         ]} />
@@ -59,8 +59,9 @@ export const guide: Record<string, Page> = {
       ) },
       { id: "browser", title: "Only want to look around?", body: (
         <P>
-          Skip the app. Press Create with a key in this browser on the dashboard, and keep the file that downloads. It is
-          quicker, but whoever controls the page could take that key, so use it for demos only.
+          Start a local demo on your own computer. There you can skip the app: press Create with a key in this browser on
+          the dashboard, and keep the file that downloads. Whoever controls the page could take that key, so no other
+          server offers it.
         </P>
       ) },
       { id: "after", title: "What happens next", body: (

@@ -2,6 +2,7 @@
 //! shows what would be signed, and only the owner's click signs it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod client;
+mod presence;
 mod signing;
 
 use client::{Pairing, Sent};
@@ -9,7 +10,7 @@ use keyring::Entry;
 use serde::Serialize;
 use signing::Key;
 use std::{fs, path::PathBuf};
-use tauri::{AppHandle, Manager, State, async_runtime::Mutex};
+use tauri::{AppHandle, Manager, State, WebviewWindow, async_runtime::Mutex};
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -54,6 +55,8 @@ fn need_pairing(app: &AppHandle) -> Result<Pairing> {
 
 #[derive(Serialize)]
 struct View {
+    /// Anyone can inspect and change the window of such a build.
+    is_dev: bool,
     has_key: bool,
     server: Option<String>,
     treasury: Option<String>,
@@ -72,7 +75,7 @@ struct Asked {
 #[tauri::command]
 fn view(app: AppHandle) -> Result<View> {
     let (server, treasury) = pairing(&app)?.map(|p| (p.server, p.treasury)).unzip();
-    Ok(View { has_key: key()?.is_some(), server, treasury })
+    Ok(View { is_dev: cfg!(debug_assertions), has_key: key()?.is_some(), server, treasury })
 }
 
 #[tauri::command]
@@ -88,7 +91,8 @@ fn use_code(code: String) -> Result<()> {
 }
 
 #[tauri::command]
-fn recovery_code() -> Result<String> {
+async fn recovery_code(window: WebviewWindow) -> Result<String> {
+    presence::confirm(&window, "show your recovery code".into()).await?;
     Ok(need_key()?.code)
 }
 
@@ -121,7 +125,13 @@ async fn request(app: AppHandle) -> Result<Option<Asked>> {
 }
 
 #[tauri::command]
-async fn approve(app: AppHandle, sent: State<'_, Mutex<Option<Sent>>>, call: String, missing: String) -> Result<String> {
+async fn approve(
+    app: AppHandle,
+    window: WebviewWindow,
+    sent: State<'_, Mutex<Option<Sent>>>,
+    call: String,
+    missing: String,
+) -> Result<String> {
     let order = signing::parse(&call)?;
     if signing::receiver(&order).is_some_and(|to| !signing::fills(&call, &to, &missing))
         || signing::solana_account(&order).is_some_and(|account| !signing::is_usdc_account_of(&missing, &account))
@@ -130,7 +140,9 @@ async fn approve(app: AppHandle, sent: State<'_, Mutex<Option<Sent>>>, call: Str
                     wallet, something changed the address on the way: reject this, and don't use that web page again."
             .into());
     }
-    need_pairing(&app)?.approve(&need_key()?, &call, &mut *sent.lock().await).await
+    let pairing = need_pairing(&app)?;
+    presence::confirm(&window, format!("sign this: {}", pairing.read(&call)?)).await?;
+    pairing.approve(&need_key()?, &call, &mut *sent.lock().await).await
 }
 
 #[tauri::command]
@@ -138,6 +150,7 @@ async fn reject(app: AppHandle, call: String) -> Result<()> {
     need_pairing(&app)?.reject(&need_key()?, &call).await
 }
 
+/// Asks for no fingerprint: it has to be quick, and it can only stop money.
 #[tauri::command]
 async fn freeze(app: AppHandle) -> Result<String> {
     need_pairing(&app)?.freeze(&need_key()?).await

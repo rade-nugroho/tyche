@@ -23,7 +23,7 @@ The money is USDC, held by the treasury contract on Stellar. This is the worst c
 | A web service the agent pays | The price of what the agent asks for, without delivering it. It can't take more than the offer that was checked, or take it twice | Approve only payees you trust. Limits per payment and per day |
 | AI model that picks the amount | A lower or higher amount, inside a range that the server's fixed rule works out. It can also write a false reason, which the page shows | It has three tools and none takes an address. The run ends when it asks for anything else or for too much, and then the fixed rule decides |
 | AI model that explains the books | A false explanation, such as calling a deposit a profit. It can't show a figure that is not in the books | The figures stand next to the text and come from the network. The model has no tools, and nothing acts on what it writes |
-| Web page, with the owner's key in the browser | Everything is gone | Nothing. That mode is for demos |
+| Web page, with the owner's key in the browser | Everything is gone | Nothing. The page makes such a key only on a local network. On testnet one can still come from a backup file |
 | Circle's bridge contract | Each transfer the agent makes, inside the limits | The allowance covers one transfer and ends with the same ledger. One that you give it by hand is not covered by that |
 | Circle as the issuer of USDC | The balance is frozen, for the owner too. Circle can't take it back: that feature is off today for its USDC on Stellar | Nothing. This is true for all USDC |
 | A wallet on another chain | What it holds | `max_exposure`, if the owner records returns honestly |
@@ -36,6 +36,7 @@ They come through a browser extension, a copy of the page, a hijacked package or
 - **Fill in the missing characters from your own wallet.** The app leaves them out so that a swapped address can't be signed by habit.
 - **Compare the treasury's address** on the page with the one in the signer app before you send money to it.
 - Keep the signer app on a computer where you don't run programs from strangers.
+- **Read the system's question before you give your fingerprint.** It repeats what the signer app is about to sign.
 
 ## What is quantum-safe and what is not
 
@@ -124,7 +125,7 @@ What it does not protect against: someone who controls the server or its files, 
 - **The server's memory of withdrawals and web payments is a file in `.local/`.** If it is lost, look up the address before you repeat one.
 - **The automatic freeze needs the server.** It does not work while the server is down. It does not wait for another chain, a web service or the model. Two servers with one key, or an old backup of `.local/`, set it off by mistake.
 - **A freeze signature works for about five minutes.** Until then anyone can send it again after you unfreeze. Changing the agent's key ends that.
-- **Whoever controls the server while the treasury is created chooses its bridge,** and nobody can change that later. A false one could take everything once a wallet is approved and money is in. So on testnet the signer app asks Stellar itself, not the server, and connects only to the published contract with Circle's USDC, Circle's bridge and your key. A treasury made in the browser has no such check, and neither has one that was connected with an older signer app: compare `messenger` and the code's hash in an explorer before you fund it.
+- **Whoever controls the server while the treasury is created chooses its bridge,** and nobody can change that later. A false one could take everything once a wallet is approved and money is in. So on testnet the signer app asks Stellar itself, not the server, and connects only to the published contract with Circle's USDC, Circle's bridge and your key. A treasury made in the browser, which only a local network offers now, has no such check, and neither has one that was connected with an older signer app: compare `messenger` and the code's hash in an explorer before you fund it.
 - **The server names the purse,** and money sent to a false one is lost. On testnet the signer app asks Stellar about a contract before you send it money, and says whether it is a purse of your treasury. Reject the request when it says that it is not. An owner key in the browser has no such check, and neither has a local network. An order for a false purse does nothing to the treasury.
 - **The server chooses the purse's first limits,** 1 USDC per payment and 5 a day. The owner signs only later changes. Until then they protect against a stolen agent key, not against a hacked server: look at them before you fund the purse.
 - **Send only USDC to the purse.** Its owner can take back all of that, but no other token and no XLM.
@@ -134,6 +135,7 @@ What it does not protect against: someone who controls the server or its files, 
 - **A burn that Circle does not deliver** stays unpaid until someone delivers it on the other chain. If Circle bans the wallet there, nobody can.
 - **Approve wallets only with the page or the signer app.** They refuse a chain they don't know and an address in another chain's format. The contract accepts any 32 bytes, because it does not know every chain's format. The EVM chains share one format, so compare the chain's name too.
 - **A Solana address has no checksum.** The owner approves the wallet's USDC token account. The signer app asks for the wallet's own address and works the account out from it, so take that address from your wallet and not from the page. An owner key in the browser has no such check.
+- **Touch ID guards the signer app, not the key itself.** It stops someone at a computer that you left open. It does not stop a harmful program that gets the key out of the keychain: tying the key to your fingerprint takes a build signed by Apple. The window is missing from screenshots, but a camera still sees the screen.
 - **Changing the owner's key needs a script.** The contract can do it, but neither app has a button.
 - **Signing in has no second factor.** Without a team there is one account, and people who share it can't be told apart. Wrong passwords are counted in memory, so a restart forgets them.
 - **The server does not speak https.** If you must reach it from another computer, put a proxy with https in front that keeps the `Host` header, and set `DOMAIN` to its name ([Deployment](document/deployment.md#on-a-server)). With `DOMAIN` set, the server believes the proxy about who asks, so nobody else may reach its port.
