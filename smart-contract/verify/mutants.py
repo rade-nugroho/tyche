@@ -96,7 +96,7 @@ M = {
     "the old agent key may go on after a freeze": {
         "lean": ("else if ¬ frozen ∧ s.frozen = some s.agent then", "else if False then"),
         "model": ("if !frozen && s.frozen == Some(s.agent) {", "if false {"),
-        "source": ("if !frozen && frozen_key(&env).as_ref() == Some(&agent) {", "if false {"),
+        "source": ("if !frozen && frozen_key", "if false && frozen_key"),
     },
     "a second freeze forgets the key": {
         "lean": ("if frozen then some s.agent else none", "if frozen ∧ s.frozen = none then some s.agent else none"),
