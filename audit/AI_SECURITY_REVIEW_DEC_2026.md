@@ -119,6 +119,12 @@ approved payee, counts toward the limits (by default 1 USDC per payment and 5 a 
 already say. **Possible fix:** the host does not tell `__check_auth` when a signature expires, so the
 agent would have to sign a last ledger along with the payment.
 
+**Added on December 27, after the review:** that fix would not have been enough, and the treasury had
+the same gap. A thief can sign one transfer for each hour to come, and the 720 ledgers only count from
+when it is sent. The fix is in [#34](https://github.com/rade-nugroho/tyche/pull/34): the treasury refuses
+to unfreeze until the agent has another key. It applies to treasuries created with that code. In older
+ones, change the key first.
+
 ### 4.2 The arithmetic relies on `overflow-checks`, and the tools enforce it
 
 Both contracts add to their counters with plain `+=` (`treasury/src/lib.rs:286-288`). What stops them
