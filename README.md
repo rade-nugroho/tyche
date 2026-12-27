@@ -201,6 +201,8 @@ cd signer && npx --yes @tauri-apps/cli@2.13.0 build --bundles app
 open "target/release/bundle/macos/Treasury Signer.app"
 ```
 
+On a Mac, a new build asks for your Mac's password before it can read a key that an earlier build stored. Choose **Always Allow**. macOS may ask twice.
+
 On Windows, use `--bundles nsis` to make an installer. The app is not signed by Apple or Microsoft, so build it on the computer that will use it.
 
 1. **Create a key** and write down the recovery code. If you lose both, nobody can move the money any more.
