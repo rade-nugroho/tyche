@@ -14,7 +14,7 @@ Whoever runs a server decides why and how it is used, so in the words of the sta
 | Address of a connected Stellar wallet | Signing in | The account's file, or Supabase's database. Other admins of the team can read it | Until it is disconnected, or the person is removed |
 | Who is signed in | Sessions | The server's memory | A week at most, or until the server restarts |
 | IP addresses that typed a wrong password or a wrong link | Slowing down guesses | The server's memory | Until the next try after an hour, or a restart |
-| Who did what: the id of the person, the time and the change. For an address that guessed passwords, the IP address | Telling later what happened | `.local/<network>-activity.jsonl` on the server | The last one to two megabytes. After someone is deleted, their id leads to nobody |
+| Who did what: the id of the person, the time and the change. For an address that guessed passwords, the IP address | Telling later what happened. Admins read it, with names, on the **Admin** page, and see there who is signed in and when each person was last active | `.local/<network>-activity.jsonl` on the server | The last one to two megabytes. After someone is deleted, their id leads to nobody |
 | Two cookies: the session, and a mark that this browser knew the password | Signing in | The browser | A week and a year |
 | Profile: name, photo, a line about you, links | Shown in your own dashboard | The browser. It is not sent to the server | Until you delete it. In a team everyone has a profile of their own, also in a shared browser |
 | Wallet addresses, payments, limits | The treasury | A public network, and `.local/<network>.json` | **For good.** Nobody can delete anything from a blockchain, and an address can lead to a person |

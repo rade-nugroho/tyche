@@ -21,11 +21,12 @@ import { Text } from "@astryxdesign/core/Text";
 import { TopNav } from "@astryxdesign/core/TopNav";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
-  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, BookOpen, Bot, ExternalLink, House, ReceiptText, Settings, Snowflake, UserRound,
+  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, BookOpen, Bot, ExternalLink, House, ReceiptText, Settings, Snowflake, UserRound, UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import { describe, readCall } from "../../backend/src/treasury.ts";
 import { Join, SignedOut, SignOut } from "./account.tsx";
+import { Admin } from "./admin.tsx";
 import { AgentPage } from "./agent.tsx";
 import { useAlerts } from "./alerts.ts";
 import { Chat } from "./chat.tsx";
@@ -51,6 +52,7 @@ const PAGES: Record<Name, { title: string; icon: LucideIcon }> = {
   agent: { title: "Agent & rules", icon: Bot },
   settings: { title: "Settings", icon: Settings },
   profile: { title: "Profile", icon: UserRound },
+  admin: { title: "Admin", icon: UsersRound },
 };
 const MENU: Name[] = ["home", "transactions", "funds", "agent"];
 
@@ -182,6 +184,7 @@ function App() {
               : name === "agent" ? <AgentPage tab={tab} />
               : name === "settings" ? <SettingsPage />
               : name === "profile" ? <Profile />
+              : name === "admin" ? <Admin />
               : <Home />}
           </Crash>
         </div>
@@ -192,7 +195,7 @@ function App() {
 }
 
 function Menu({ here, onLeave }: { here: Name; onLeave: () => void }) {
-  const { state } = useTreasury();
+  const { state, account } = useTreasury();
   const { name } = useSettings();
   const role = useRole();
   const item = (name: Name) => (
@@ -239,6 +242,7 @@ function Menu({ here, onLeave }: { here: Name; onLeave: () => void }) {
     >
       <SideNavSection title="Treasury" isHeaderHidden>{MENU.map(item)}</SideNavSection>
       <SideNavSection title="More" isHeaderHidden className="help">
+        {account.role === "admin" && item("admin")}
         {item("settings")}
         <SideNavItem label="Documentation" icon={BookOpen} href="/docs" size="lg" />
       </SideNavSection>

@@ -181,6 +181,7 @@ With [Supabase Auth](https://github.com/supabase/auth), several people share one
 
 - **Admins** can ask the owner for changes, make the agent pay from the purse, and invite, change or remove people under **Agent & rules**, **Access**.
 - **Viewers** only look.
+- **The Admin page** shows admins who is signed in, when each person was last active, and what they did. Viewers can't open it. It shows only what the server keeps anyway, and [Privacy](document/privacy.md) says what that is. Tell the people you invite.
 - **Nobody moves money out of the treasury by signing in.** That still takes the owner key.
 - **Invitations and new passwords** are links that an admin copies and hands over. A link works once, and for a day unless Supabase is set otherwise.
 - **Without Supabase** nothing changes: the server has one account, in a file.

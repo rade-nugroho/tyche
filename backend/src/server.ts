@@ -905,13 +905,13 @@ const GUARDS = {
   "x-content-type-options": "nosniff",
 };
 /** What an order was about, for the activity file. Only what is listed here: never a password, a token or a signature. */
-function about({ id, role, call }: any) {
+function about({ id, role, call, rejected }: any) {
   const short = (value: unknown) => (typeof value === "string" ? value.slice(0, 64) : undefined);
   let words: string | undefined;
   try {
     words = call && describe(readCall(call));
   } catch {} // not a call at all
-  return { id: short(id), role: short(role), call: words };
+  return { id: short(id), role: short(role), call: words, rejected: rejected === true || undefined };
 }
 async function handle(req: IncomingMessage, res: ServerResponse) {
   for (const [name, value] of Object.entries(GUARDS)) res.setHeader(name, value);

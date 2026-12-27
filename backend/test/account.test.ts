@@ -146,6 +146,23 @@ test("a new sign in gets a new token, and signing out ends only that session", a
   assert.ok(await isIn(old, session));
 });
 
+test("an admin sees who uses the server and what they did, newest first", async () => {
+  const byKey = cookies(await withKey(old, owner));
+  await old.ask("POST /api/request", { call: "junk", rejected: true }, session);
+  const { body: { users, activity } } = await old.ask("GET /api/admin", {}, session);
+  assert.deepEqual(users.map((one: any) => [one.id, one.isYou]), [["account", true], ["owner key", false]]);
+  assert.equal(users[0].name, me.name);
+  assert.ok(users[0].sessions >= 1 && users[1].sessions === 1, JSON.stringify(users));
+  assert.ok(Date.parse(users[0].seen) >= Date.parse(users[0].signedIn));
+  assert.deepEqual([activity[0].who, activity[0].did, activity[0].rejected], ["account", "/api/request", true]);
+  assert.ok(activity.length > 3 && activity.every((one: any, i: number) => !i || one.at <= activity[i - 1].at));
+  await old.ask("POST /api/account/sign-out", {}, byKey);
+  const { body: later } = await old.ask("GET /api/admin", {}, session);
+  assert.equal(later.users[1].sessions, 0);
+  assert.ok(later.users[1].seen, "when someone was last here is known after they left");
+  for (const secret of [me.password, session.cookie.match(/=(\w+)/)![1]]) assert.ok(!JSON.stringify(later).includes(secret));
+});
+
 test("another site can't use the session", async () => {
   for (const site of ["cross-site", "same-site"]) for (const route of ["GET /api/state", "POST /api/account/sign-in", "POST /api/request"])
     assert.equal((await old.ask(route, me, { ...session, "sec-fetch-site": site })).code, 403, `${site} ${route}`);

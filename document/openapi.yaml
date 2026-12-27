@@ -540,6 +540,59 @@ paths:
         "421": { $ref: "#/components/responses/UnknownHost" }
         "500": { $ref: "#/components/responses/Fault" }
 
+  /api/admin:
+    get:
+      operationId: getAdmin
+      tags: [Team]
+      summary: Who uses this server and what they did
+      description: For admins, with one account too. Only what the server keeps anyway.
+      responses:
+        "200":
+          description: Everyone who can sign in, and the newest 500 things that were written down.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users, activity]
+                properties:
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, role, isPending, isYou, sessions, seen, signedIn]
+                      properties:
+                        id: { type: string, description: "A person's id, `account` for the only account, or `owner key`." }
+                        name: { type: [string, "null"], description: The email address in a team. Null for the owner's key. }
+                        role:
+                          description: Null for someone who has no access here.
+                          oneOf: [{ $ref: "#/components/schemas/Role" }, { type: "null" }]
+                        isPending: { type: boolean, description: Has not opened the invitation yet. }
+                        isYou: { type: boolean }
+                        sessions: { type: integer, description: How many are open. }
+                        seen: { type: [string, "null"], format: date-time, description: When they last used the server. }
+                        signedIn: { type: [string, "null"], format: date-time }
+                  activity:
+                    description: Newest first.
+                    type: array
+                    items:
+                      type: object
+                      required: [at, who, did]
+                      properties:
+                        at: { type: string, format: date-time }
+                        who: { type: string, description: "The id of a user. For wrong passwords, the IP address or the mark of a known browser." }
+                        did: { type: string, description: "`signed in`, or the path that was asked." }
+                        failed: { type: boolean }
+                        rejected: { type: boolean, description: The owner rejected this request in the signer app. }
+                        id: { type: string, description: Whose access was changed. }
+                        role: { type: string }
+                        call: { type: string, description: The change to the treasury in plain words. }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/AdminsOnly" }
+        "421": { $ref: "#/components/responses/UnknownHost" }
+        "500": { $ref: "#/components/responses/Fault" }
+        "502": { $ref: "#/components/responses/Broken" }
+        "503": { $ref: "#/components/responses/Away" }
+
   /api/team:
     get:
       operationId: getTeam

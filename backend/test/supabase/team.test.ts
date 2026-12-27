@@ -157,7 +157,7 @@ test("a viewer sees the treasury and changes nothing", async () => {
   const open = ["POST /api/account/sign-up", "POST /api/account/sign-in", "POST /api/account/join", "POST /api/account/key", "POST /api/account/wallet"];
   const asks = app.routes.filter((route) => route.startsWith("POST ") && !may.includes(route) && !open.includes(route));
   assert.ok(asks.length > 10);
-  for (const route of [...asks, "GET /api/team"]) {
+  for (const route of [...asks, "GET /api/team", "GET /api/admin"]) {
     const reply = await app.ask(route, {}, viewer);
     assert.equal(reply.code, 403, route);
     assert.match(reply.body.error, /Ask an admin/, route);
