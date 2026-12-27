@@ -149,7 +149,7 @@ What it does not protect against: someone who controls the server or its files, 
 1. Freeze transfers, unless the page says that the server already did. If you can't sign in, press **Freeze transfers** in the signer app: it needs no password.
 2. Clean the server first. A new agent key made on a hacked server is stolen too. A new one has to be given the treasury's address by hand, in `.local/<network>.json`.
 3. Change the agent's key. Signatures by the old key stop working at once.
-4. Unfreeze. The contract refuses this until step 3 is done.
+4. Unfreeze. The contract refuses this until step 3 is done. If you freeze again after step 3, change the key once more before you unfreeze.
 
 An owner signature that was never used works for about five minutes, even if sending it failed. So new limits, or a wallet, that you signed for just before you froze can still land after it. Look at both on the page before you unfreeze, five minutes later at the earliest. An unfreeze from before the freeze works only once the agent has a new key, and then it does no harm.
 
