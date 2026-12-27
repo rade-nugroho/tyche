@@ -846,6 +846,7 @@ async function isFreeze(route: string, body: any) {
 const types: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
   ".woff2": "font/woff2", ".png": "image/png", ".webmanifest": "application/manifest+json", ".ttl": "text/turtle; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
 };
 /** For search engines, which want whole addresses, and for people who found a flaw. The dashboard asks search engines itself to leave it out. */
 const listed: Record<string, (site: string) => [type: string, text: string]> = {
