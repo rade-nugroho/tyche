@@ -861,6 +861,22 @@ Policy: https://github.com/rade-nugroho/tyche/blob/main/SECURITY.md
 Canonical: ${site}/.well-known/security.txt
 Preferred-Languages: en, id
 `],
+  // What agents can use here, for registries: https://agenticresourcediscovery.org/spec/
+  "/.well-known/ard.json": (site) => ["application/ai-catalog+json", JSON.stringify({
+    specVersion: "1.0",
+    entries: [{
+      identifier: `urn:air:${new URL(site).hostname}:treasury:api`,
+      displayName: "Tyche Treasury API",
+      type: "application/openapi+yaml",
+      url: "https://raw.githubusercontent.com/rade-nugroho/tyche/main/document/openapi.yaml",
+      description: "Read a quantum-safe USDC treasury on Stellar, and pass on what its owner signed. Private: it needs a session on this server, and no session moves money.",
+      representativeQueries: [
+        "show the balance and limits of my Tyche treasury",
+        "list what my treasury's agent sent to my wallets",
+        "ask the owner of my treasury to approve a change",
+      ],
+    }],
+  }, null, 2)],
 };
 /** Built files by path, compressed. Their names change with their content. */
 const packed = new Map<string, Buffer>();
