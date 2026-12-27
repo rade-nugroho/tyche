@@ -50,6 +50,8 @@ function ask(request) {
     for (const id of ["approve", "reject"]) $(id).disabled = false;
   }, 1_000);
   show("ask");
+  // The icon asks for attention until the owner looks. Nothing happens when this window is already in front.
+  window.__TAURI__.window.getCurrentWindow().requestUserAttention(1);
 }
 
 let busy = false;

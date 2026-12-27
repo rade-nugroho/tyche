@@ -207,7 +207,7 @@ On Windows, use `--bundles nsis` to make an installer. The app is not signed by 
 
 1. **Create a key** and write down the recovery code. If you lose both, nobody can move the money any more.
 2. **Connect** to the server's address. If it has no treasury yet, enter the name and password you signed up with too. This creates a treasury that only your key controls. After that the key signs the app in by itself.
-3. Choose something on the page, then approve or refuse it in the app. When a request lets money go to an address, the app leaves out 8 characters of it. Fill them in from your own wallet, not from the web page: a hostile browser extension can change what the page shows and what it asks for.
+3. Choose something on the page, then sign or refuse it in the app. Its icon asks for your attention when the window is behind another one. When a request lets money go to an address, the app leaves out 8 characters of it. Fill them in from your own wallet, not from the web page: a hostile browser extension can change what the page shows and what it asks for.
 4. Confirm with Touch ID or your password, or with Windows Hello. The system asks that and repeats what you sign, so no other window can hide it. The app asks the same before it shows the recovery code. **Freeze transfers** asks for nothing, because it has to be quick.
 
 The app's window can't be photographed or recorded: it is missing from screenshots and shared screens.
