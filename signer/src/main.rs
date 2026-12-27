@@ -22,14 +22,30 @@ fn say(error: impl ToString) -> String {
 fn entry() -> Result<Entry> {
     Entry::new("quantum-safe-treasury", "owner").map_err(say)
 }
-fn key() -> Result<Option<Key>> {
-    match entry()?.get_password() {
-        Ok(code) => Key::from_code(&code).map(Some),
-        Err(keyring::Error::NoEntry) => Ok(None),
-        Err(error) => Err(say(error)),
+/// What the system answered. It is kept until the app closes: the page looks for a request every two seconds, and
+/// macOS may ask the owner about each read. A refusal is kept too, or the question would come back at once.
+static KEY: std::sync::Mutex<Option<Result<&'static Key>>> = std::sync::Mutex::new(None);
+
+fn once<T: Clone>(
+    kept: &std::sync::Mutex<Option<Result<T>>>,
+    read: impl FnOnce() -> Result<Option<T>>,
+) -> Result<Option<T>> {
+    let mut kept = kept.lock().map_err(say)?;
+    if kept.is_none() {
+        *kept = read().transpose();
     }
+    kept.clone().transpose()
 }
-fn need_key() -> Result<Key> {
+fn key() -> Result<Option<&'static Key>> {
+    once(&KEY, || match entry()?.get_password() {
+        Ok(code) => Key::from_code(&code).map(|key| Some(&*Box::leak(Box::new(key)))),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(format!(
+            "The system did not let this app read your key. Quit the app and open it again to be asked once more. ({error})"
+        )),
+    })
+}
+fn need_key() -> Result<&'static Key> {
     key()?.ok_or("There is no key in this app yet.".into())
 }
 /// Never replaces a key: that could lock the owner out of a treasury.
@@ -93,12 +109,12 @@ fn use_code(code: String) -> Result<()> {
 #[tauri::command]
 async fn recovery_code(window: WebviewWindow) -> Result<String> {
     presence::confirm(&window, "show your recovery code".into()).await?;
-    Ok(need_key()?.code)
+    Ok(need_key()?.code.clone())
 }
 
 #[tauri::command]
 async fn connect(app: AppHandle, server: String, name: String, password: String) -> Result<()> {
-    let pairing = client::connect(&server, &need_key()?, &name, &password).await?;
+    let pairing = client::connect(&server, need_key()?, &name, &password).await?;
     let file = file(&app)?;
     fs::create_dir_all(file.parent().expect("inside a folder")).map_err(say)?;
     fs::write(file, serde_json::to_vec(&pairing).map_err(say)?).map_err(say)
@@ -112,7 +128,7 @@ fn disconnect(app: AppHandle) -> Result<()> {
 #[tauri::command]
 async fn request(app: AppHandle) -> Result<Option<Asked>> {
     let pairing = need_pairing(&app)?;
-    let Some(call) = pairing.request(&need_key()?).await? else { return Ok(None) };
+    let Some(call) = pairing.request(need_key()?).await? else { return Ok(None) };
     let to = signing::parse(&call).ok().and_then(|c| signing::receiver(&c));
     let known = match &to {
         Some(to) => pairing.about(to).await,
@@ -142,18 +158,18 @@ async fn approve(
     }
     let pairing = need_pairing(&app)?;
     presence::confirm(&window, format!("sign this: {}", pairing.read(&call)?)).await?;
-    pairing.approve(&need_key()?, &call, &mut *sent.lock().await).await
+    pairing.approve(need_key()?, &call, &mut *sent.lock().await).await
 }
 
 #[tauri::command]
 async fn reject(app: AppHandle, call: String) -> Result<()> {
-    need_pairing(&app)?.reject(&need_key()?, &call).await
+    need_pairing(&app)?.reject(need_key()?, &call).await
 }
 
 /// Asks for no fingerprint: it has to be quick, and it can only stop money.
 #[tauri::command]
 async fn freeze(app: AppHandle) -> Result<String> {
-    need_pairing(&app)?.freeze(&need_key()?).await
+    need_pairing(&app)?.freeze(need_key()?).await
 }
 
 fn main() {
@@ -164,4 +180,32 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("the app window could not open");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    #[test]
+    fn the_system_is_asked_for_the_key_only_once() {
+        for answer in [Ok(Some("key")), Err("refused".to_string())] {
+            let (kept, mut asked) = (Mutex::new(None), 0);
+            for _ in 0..3 {
+                let got = once(&kept, || {
+                    asked += 1;
+                    answer.clone()
+                });
+                assert_eq!(got, answer);
+            }
+            assert_eq!(asked, 1, "{answer:?}");
+        }
+    }
+
+    #[test]
+    fn a_key_made_after_the_app_opened_is_found() {
+        let kept = Mutex::new(None);
+        assert_eq!(once(&kept, || Ok(None)), Ok(None::<&str>));
+        assert_eq!(once(&kept, || Ok(Some("key"))), Ok(Some("key")));
+    }
 }
