@@ -1,6 +1,6 @@
 // Who did what on this server, a line each, so that it can be told later. People are named by their id only: once
 // someone is deleted, nothing here leads to them.
-import { appendFileSync, existsSync, renameSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, renameSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { config } from "./config.ts";
 
@@ -16,4 +16,17 @@ export function record(who: string, did: string, about: object = {}) {
   } catch (error) {
     console.error("activity:", (error as Error).message); // what was done is done
   }
+}
+
+export interface Line { at: string; who: string; did: string; failed?: true; rejected?: true; id?: string; role?: string; call?: string }
+/** Everything that is still written down, newest first. */
+export function written(): Line[] {
+  const lines = [`${file}.old`, file].filter(existsSync).flatMap((one) => readFileSync(one, "utf8").split("\n"));
+  return lines.reverse().flatMap((line) => {
+    try {
+      return [JSON.parse(line)];
+    } catch {
+      return []; // the empty end, or a line that a full disk cut off
+    }
+  });
 }

@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 import { Keypair, StrKey, WebAuth } from "@stellar/stellar-sdk";
-import { record } from "./activity.ts";
+import { record, written } from "./activity.ts";
 import { config } from "./config.ts";
 import { BadRequest, caller, isOwnHost } from "./guard.ts";
 import * as team from "./team.ts";
@@ -162,6 +162,16 @@ export async function whoIs(req: IncomingMessage): Promise<{ role: team.Role; pe
   }
   return { role: session.person.role!, person: session.person, name: nameOf(session) };
 }
+/** How many sessions each person has open, and when one of them was last in use. */
+function present() {
+  const now = new Map<string, { sessions: number; seen: number }>();
+  for (const session of sessions.values()) {
+    if (isOver(session)) continue;
+    const who = nameOf(session), was = now.get(who);
+    now.set(who, { sessions: (was?.sessions ?? 0) + 1, seen: Math.max(was?.seen ?? 0, session.seen) });
+  }
+  return now;
+}
 /** Ends every session that another owner's key opened: that key is no longer the owner's. */
 export function keepSessionsOf(owner: string) {
   for (const [id, session] of sessions) if (session.owner && session.owner !== owner) sessions.delete(id);
@@ -297,7 +307,9 @@ export const OPEN = [
 ];
 /** What someone who only looks may do besides looking. */
 const OWN = ["POST /api/account/sign-out", "POST /api/account/password", "POST /api/account/wallet/link", "POST /api/account/wallet/unlink"];
-export const mayAsk = (role: team.Role, route: string) => role === "admin" || OWN.includes(route) || (route.startsWith("GET ") && route !== "GET /api/team");
+/** What tells about other people. */
+const ADMINS = ["GET /api/team", "GET /api/admin"];
+export const mayAsk = (role: team.Role, route: string) => role === "admin" || OWN.includes(route) || (route.startsWith("GET ") && !ADMINS.includes(route));
 
 const TEAMLESS = "This server has one account and no team. Its settings say where Supabase Auth is, or don't.";
 const NO_ROLE = "You have no access to this treasury yet. Ask an admin.";
@@ -462,6 +474,24 @@ export const accountRoutes = (isOwner: (key: string) => Promise<boolean>) => ({
   },
   "POST /api/account/wallet/link": (body: any, req: IncomingMessage, res: ServerResponse) => setWallet(req, res, body.password, signedBy(req, body.transaction)),
   "POST /api/account/wallet/unlink": (body: any, req: IncomingMessage, res: ServerResponse) => setWallet(req, res, body.password),
+
+  // ---------- everyone, for admins ----------
+
+  /** Who uses this server and what they did. Nothing is recorded for this: it is the activity file and the open sessions. */
+  async "GET /api/admin"(_body: unknown, req: IncomingMessage) {
+    const you = (await whoIs(req))?.name, now = present(), activity = written();
+    const people = config.team ? (await team.people()).map(({ id, email, role, isPending }) => ({ id, name: email, role: role ?? null, isPending }))
+      : [{ id: "account", name: account?.name ?? null, role: "admin", isPending: false }];
+    const users = [...people, { id: "owner key", name: null, role: "admin", isPending: false }].map((one) => {
+      const { sessions = 0, seen = 0 } = now.get(one.id) ?? {}, did = activity.filter(({ who }) => who === one.id);
+      const last = Math.max(seen, Date.parse(did[0]?.at ?? "") || 0);
+      return {
+        ...one, isYou: one.id === you, sessions, seen: last ? new Date(last).toISOString() : null,
+        signedIn: did.find((line) => line.did === "signed in")?.at ?? null,
+      };
+    });
+    return { users, activity: activity.slice(0, 500) };
+  },
 
   // ---------- the team, for admins ----------
 

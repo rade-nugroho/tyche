@@ -1,5 +1,5 @@
 // The address names the page: #funds/withdraw is the withdraw tab of Move funds.
-export const NAMES = ["home", "transactions", "funds", "agent", "settings", "profile"] as const;
+export const NAMES = ["home", "transactions", "funds", "agent", "settings", "profile", "admin"] as const;
 export type Name = (typeof NAMES)[number];
 
 /** Pages that have moved. A bookmark, or a link in an old message, still opens the right one. */

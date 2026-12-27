@@ -348,6 +348,7 @@ const RIGHTS: [what: string, owner: ReactNode, agent: ReactNode, admin: ReactNod
   ["Unfreeze transfers", true, false, ASKS, false],
   ["Change the agent's key", true, false, ASKS, false],
   ["Record spending", true, false, ASKS, false],
+  ["See when everyone signs in, and what they do", true, false, true, false],
 ];
 const Right = ({ of }: { of: ReactNode }) => typeof of === "string" ? <Text>{of}</Text> : (
   <span className={of ? "yes" : "no"}><Icon icon={of ? Check : Minus} /><span className="unseen">{of ? "Yes" : "No"}</span></span>

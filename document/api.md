@@ -32,6 +32,14 @@ The full reference, with every field, examples and a button to try each read, is
 
 The key signs the `Host` header, a line break and the challenge, with ML-DSA-65 and the context `quantum-safe-treasury-v1/sign-in`. [`examples/session.ts`](../examples/session.ts) does both ways.
 
+### The admin console
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/admin` | For admins. `users`: everyone with an account, and the owner's key, each with `id`, `name`, `role`, `isPending`, `isYou`, `sessions` (how many are open), `seen` and `signedIn` (times, or `null`). `activity`: the newest 500 lines of the activity file, each with `at`, `who`, `did`, and `failed`, `rejected`, `id`, `role` or `call` where they apply |
+
+It works with one account too. Asking for it records nothing new.
+
 ### The team
 
 For admins, and only when Supabase Auth keeps the people. Otherwise the answer is 404.

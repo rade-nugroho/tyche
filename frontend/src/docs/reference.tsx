@@ -48,6 +48,7 @@ export const reference: Record<string, Page> = {
           ]} />
           <P>With a <A href="#run/team">team</A>, admins also have these. A viewer's session only opens the routes with GET.</P>
           <Facts head={["Route", "What it does"]} rows={[
+            [<C>GET /api/admin</C>, <>Lists the <C>users</C> with their open sessions, and their newest <C>activity</C>. Also without a team.</>],
             [<C>GET /api/team</C>, <>Lists the <C>people</C>.</>],
             [<C>POST /api/team/invite</C>, <>Takes <C>email</C> and <C>role</C>, <C>admin</C> or <C>viewer</C>. Answers with the <C>token</C> for a link.</>],
             [<C>POST /api/team/link</C>, <>Takes an <C>id</C> and answers with a new <C>token</C>, for a lost invitation or password.</>],

@@ -237,6 +237,7 @@ html { scrollbar-gutter: stable; word-spacing: 0.06em; } /* this font sets words
 .or { padding-top: 1.25rem; border-top: 1px solid var(--color-border); }
 
 .narrow { display: none; }
+.under-bar { scroll-margin-top: 5rem; } /* the bar at the top of a phone */
 @media (max-width: 68rem) {
   .top { grid-template-columns: minmax(0, 1fr); }
 }
