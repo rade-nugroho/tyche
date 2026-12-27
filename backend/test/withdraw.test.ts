@@ -2,7 +2,7 @@
 // server runs here against a stand-in for Stellar, so that it can crash at the worst moment.
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
@@ -285,7 +285,7 @@ const address = () => contract(next++);
 
 // ---------- the ways to pay twice ----------
 
-test("search engines get whole addresses", async () => {
+test("search engines and agents get whole addresses", async () => {
   const robots = await fetch(`http://127.0.0.1:${port}/robots.txt`);
   assert.match(await robots.text(), new RegExp(`Disallow: /api/\nSitemap: http://127.0.0.1:${port}/sitemap.xml`));
   const contact = await fetch(`http://127.0.0.1:${port}/.well-known/security.txt`);
@@ -293,6 +293,14 @@ test("search engines get whole addresses", async () => {
   assert.match(await contact.text(), /^Contact: https:\/\/\S+\nExpires: \d{4}-\d\d-\d\dT[\d:]+Z\n/);
   const map = await fetch(`http://127.0.0.1:${port}/sitemap.xml`);
   assert.match(await map.text(), new RegExp(`<loc>http://127.0.0.1:${port}/docs</loc>`));
+  const agents = await fetch(`http://127.0.0.1:${port}/.well-known/ard.json`);
+  assert.equal(agents.headers.get("content-type"), "application/ai-catalog+json");
+  const { entries: [api] } = await agents.json();
+  assert.equal(api.identifier, "urn:air:127.0.0.1:treasury:api");
+  // What Lighthouse wants of an entry: one of url and data, and 2 to 5 questions.
+  assert.deepEqual([typeof api.displayName, api.type, api.data], ["string", "application/openapi+yaml", undefined]);
+  assert.ok(api.representativeQueries.length >= 2 && api.representativeQueries.length <= 5);
+  assert.ok(existsSync(new URL(`../../${api.url.split("/main/")[1]}`, import.meta.url)), api.url);
 });
 
 test("no answer can be framed or read by another site, errors included", async () => {

@@ -846,6 +846,7 @@ async function isFreeze(route: string, body: any) {
 const types: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
   ".woff2": "font/woff2", ".png": "image/png", ".webmanifest": "application/manifest+json", ".ttl": "text/turtle; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
 };
 /** For search engines, which want whole addresses, and for people who found a flaw. The dashboard asks search engines itself to leave it out. */
 const listed: Record<string, (site: string) => [type: string, text: string]> = {
@@ -860,6 +861,22 @@ Policy: https://github.com/rade-nugroho/tyche/blob/main/SECURITY.md
 Canonical: ${site}/.well-known/security.txt
 Preferred-Languages: en, id
 `],
+  // What agents can use here, for registries: https://agenticresourcediscovery.org/spec/
+  "/.well-known/ard.json": (site) => ["application/ai-catalog+json", JSON.stringify({
+    specVersion: "1.0",
+    entries: [{
+      identifier: `urn:air:${new URL(site).hostname}:treasury:api`,
+      displayName: "Tyche Treasury API",
+      type: "application/openapi+yaml",
+      url: "https://raw.githubusercontent.com/rade-nugroho/tyche/main/document/openapi.yaml",
+      description: "Read a quantum-safe USDC treasury on Stellar, and pass on what its owner signed. Private: it needs a session on this server, and no session moves money.",
+      representativeQueries: [
+        "show the balance and limits of my Tyche treasury",
+        "list what my treasury's agent sent to my wallets",
+        "ask the owner of my treasury to approve a change",
+      ],
+    }],
+  }, null, 2)],
 };
 /** Built files by path, compressed. Their names change with their content. */
 const packed = new Map<string, Buffer>();

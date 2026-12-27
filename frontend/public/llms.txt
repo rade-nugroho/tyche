@@ -1,0 +1,33 @@
+# Tyche
+
+> A quantum-safe treasury for USDC on Stellar. A smart contract holds the money and obeys only post-quantum (ML-DSA-65) signatures. An agent keeps the owner's wallets on other chains topped up, inside limits that the contract enforces. Open source under the MIT license. An early preview on test money.
+
+What to know before you read on:
+
+- The owner's key decides everything: limits, approved wallets, freezing and withdrawals. It belongs in the signer app on the owner's computer, never in a web page or a chat.
+- The agent's key can only send USDC to a wallet that the owner approved, within a limit per transfer, per day and in total. After a freeze the agent needs a new key.
+- Transfers go through Circle's CCTP bridge. The agent can also pay web services that use x402, from a small second contract called a purse.
+- The dashboard is private and needs an account on this server. There is nothing public behind it.
+
+The Markdown files below need no JavaScript. The pages of this site do.
+
+## Start here
+
+- [README](https://raw.githubusercontent.com/rade-nugroho/tyche/main/README.md): What works today, how to run it, contract addresses and transactions
+- [Product](https://raw.githubusercontent.com/rade-nugroho/tyche/main/document/product.md): Who it is for and why
+- [Documentation for people](/docs): The guide and the developer portal of this site
+
+## For developers
+
+- [Architecture](https://raw.githubusercontent.com/rade-nugroho/tyche/main/document/architecture.md): The parts and how money and signatures move between them
+- [Smart contracts](https://raw.githubusercontent.com/rade-nugroho/tyche/main/document/smart-contract.md): The treasury and the purse
+- [API](https://raw.githubusercontent.com/rade-nugroho/tyche/main/document/api.md): Routes, sessions and errors
+- [OpenAPI description](https://raw.githubusercontent.com/rade-nugroho/tyche/main/document/openapi.yaml): The same API for tools
+- [Development](https://raw.githubusercontent.com/rade-nugroho/tyche/main/document/development.md): Set up, test and change the code
+- [Deployment](https://raw.githubusercontent.com/rade-nugroho/tyche/main/document/deployment.md): Put a server and a contract on testnet
+
+## Security and privacy
+
+- [Security](https://raw.githubusercontent.com/rade-nugroho/tyche/main/SECURITY.md): What is protected, known limits, and how to report a flaw
+- [Risks](https://raw.githubusercontent.com/rade-nugroho/tyche/main/document/risks.md): What can go wrong and what is still open
+- [Privacy](https://raw.githubusercontent.com/rade-nugroho/tyche/main/document/privacy.md): What a server knows about people
