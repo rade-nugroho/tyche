@@ -9,6 +9,11 @@
 
 **The server and the signer app have changed a lot since round 1, and those changes are not covered.**
 
+**Added on December 27, 2026:** the contracts have changed since round 2 as well.
+[#34](https://github.com/rade-nugroho/tyche/pull/34) made the treasury refuse to unfreeze until the agent has
+another key (4.1). These two rounds did not look at that change. It has tests, proofs and deliberate mistakes
+of its own.
+
 **Rules:** no finding without a proof of concept, Circle's real contracts instead of mocks, no function
 judged on its own, and the history checked for what was intended. Each impact is stated with its bound
 and its direction, so that it claims neither too much nor too little.
@@ -19,7 +24,7 @@ and its direction, so that it claims neither too much nor too little.
 |---|---|---|
 | Critical, High, Medium | 0 | 0 |
 | Low | 1 | 0 |
-| Informational | 7 | 5, of which 1 is worth a change (4.1) |
+| Informational | 7 | 4. The fifth, 4.1, was fixed on December 27, after the review |
 
 These are the new findings of these two rounds. Other reviews of the project found more, up to High. The
 [README](../README.md#findings) lists those, each marked as fixed.
@@ -123,7 +128,8 @@ agent would have to sign a last ledger along with the payment.
 the same gap. A thief can sign one transfer for each hour to come, and the 720 ledgers only count from
 when it is sent. The fix is in [#34](https://github.com/rade-nugroho/tyche/pull/34): the treasury refuses
 to unfreeze until the agent has another key. It applies to treasuries created with that code. In older
-ones, change the key first.
+ones, change the key first. With the treasury affected too, the [README](../README.md#findings) rates it Medium,
+not Informational as this review did.
 
 ### 4.2 The arithmetic relies on `overflow-checks`, and the tools enforce it
 
