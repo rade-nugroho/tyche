@@ -32,7 +32,7 @@ Everything works on a local network that runs Circle's own contracts. On testnet
 | Owner withdrawals, also when a try seems to fail | Working on a local Stellar network | `npm run check` |
 | Agent tops up a wallet on each of two chains, shares the limits between them, stops at every limit | Working on the local network | [Run the whole product](#test) |
 | Automatic freeze: when a transfer lands that the agent did not make, the agent freezes the treasury | Working on the local network: about 2 to 6 seconds after a theft with the agent's real key. The freeze itself also ran on testnet | `npm run check` |
-| The agent pays web services over x402, from a purse with its own limits | Working on the local network only, against [our own test shop](backend/src/shop.ts), which runs the x402 project's facilitator package. **Not tested: testnet, any hosted facilitator, any service that is not ours.** The payment header is about 12 KB, so servers that stop at 8 KB will refuse it | [Run the whole product](#test) |
+| The agent pays web services over x402, from a purse with its own limits | Working on the local network against [our own test shop](backend/src/shop.ts), which runs the x402 project's facilitator package. On testnet the purse itself paid an approved address on December 28 and refused payments outside its rules. **Not tested: a web purchase over x402 on testnet, any hosted facilitator, any service that is not ours.** The payment header is about 12 KB, so servers that stop at 8 KB will refuse it | [Run the whole product](#test), [Purse on testnet](#on-stellar) |
 | Dashboard with owner controls | Working on the local network, with the key in the browser or in the signer app | [How to run](#how-to-run) |
 | Signing in with a password or the owner key | Working on the local network. It opens the dashboard and moves no money out of the treasury | `npm run check` |
 | Signing up and in with a Stellar wallet (Varial, formerly Freighter) | Working in a browser against a stand-in that speaks the extension's messages. **Not tried with the real extension.** On a server with a team, the first admin signs up with an email address and connects a wallet afterwards | `npm run check` |
@@ -83,6 +83,20 @@ On testnet since 2026-12-23. Every action is signed with ML-DSA-65, and the cont
 | Agent sends 20 USDC to Base by itself | [`02001b73540aa9a8ccd671b7324e68c64e33d78fab79e8a288248b958616ee7c`](https://stellar.expert/explorer/testnet/tx/02001b73540aa9a8ccd671b7324e68c64e33d78fab79e8a288248b958616ee7c) |
 | 19.945988 of it arrive on Base Sepolia at wallet `0xe9cdbead8af737a93cb61b45207265044547fa5e` | [`0xece9467bee7b5c443ecf68c99a4ca08e82b758b4c68a2a642d90bef8dc567fc0`](https://sepolia.basescan.org/tx/0xece9467bee7b5c443ecf68c99a4ca08e82b758b4c68a2a642d90bef8dc567fc0) |
 
+On 2026-12-28 the owner also opened a purse for that treasury, with the code in this repository, and the agent paid from it with its ML-DSA key. In the same run the network refused 16 orders that break the rules, each with the expected error number. The agent's key could not change the limits or the payees, or take the money back: the treasury refused its signature. At the end all the test USDC was back in the treasury.
+
+Not tested on testnet: a web purchase over x402, the daily limit starting again at midnight UTC, a payment of zero or less, more than 20 payees, a forged signature for the right key, and a payment that lands exactly on the daily limit.
+
+| What | Contract ID or transaction hash |
+|---|---|
+| Purse | [`CALDEFJIUU4KZHZBHKFXVLXSIBMKSPQW5Q6WDJNER5UQMA6Q6C43CDLY`](https://stellar.expert/explorer/testnet/contract/CALDEFJIUU4KZHZBHKFXVLXSIBMKSPQW5Q6WDJNER5UQMA6Q6C43CDLY) |
+| Agent pays an approved address 1 USDC | [`be05abed0765a8e94f70a3f23d641e96044e5d806c28832b8dcdb547a80bb332`](https://stellar.expert/explorer/testnet/tx/be05abed0765a8e94f70a3f23d641e96044e5d806c28832b8dcdb547a80bb332) |
+| Payment over the payment limit, error 106 | [`bb701a7d0f5c8436c42b22a564e096161033b3fdc90ba31108b5dce650901aaf`](https://stellar.expert/explorer/testnet/tx/bb701a7d0f5c8436c42b22a564e096161033b3fdc90ba31108b5dce650901aaf) |
+| Payment over the daily limit, error 107 | [`80356d059ef18fac49c06b8da5c5969d3b4549a2737043835f34198abe00d777`](https://stellar.expert/explorer/testnet/tx/80356d059ef18fac49c06b8da5c5969d3b4549a2737043835f34198abe00d777) |
+| Payment to an address that was not approved, error 105 | [`b2f10945fe53aa64d663fb2359daa2675f71baf347d0e509bfe53457c1ced60d`](https://stellar.expert/explorer/testnet/tx/b2f10945fe53aa64d663fb2359daa2675f71baf347d0e509bfe53457c1ced60d) |
+| Payment while the treasury was frozen, error 102 | [`7a778af6c97aac8d0d4aaa44e2835a4c71004af309fccb8cdd1124026fb45bae`](https://stellar.expert/explorer/testnet/tx/7a778af6c97aac8d0d4aaa44e2835a4c71004af309fccb8cdd1124026fb45bae) |
+| Owner takes the purse's 2 USDC back while frozen | [`348d2ad0570beb314ef15630a9491014cc2e85495f48f8f994b36da230817bcc`](https://stellar.expert/explorer/testnet/tx/348d2ad0570beb314ef15630a9491014cc2e85495f48f8f994b36da230817bcc) |
+
 The treasury from 2026-12-23, with the code before the newest change:
 
 | What | Contract ID or transaction hash |
@@ -115,7 +129,7 @@ SHA-256 of the wasm:
 - In this repository, and in the treasury created on 2026-12-28: `2a64b711ad263b0389b4590e32d954063ad60baa0bba6037ca40c37e13ec624f`
 - In the treasury from 2026-12-23: `de2deaa4afbccec385408725870b2ccfa1c0760aa7bd2e46ac5cb53acbfa0eb7`
 - In the two older treasuries: `7b9031b04061364159cc3fcc3924c9dd83e4f1178cf6a0599dc98a3c5583b6b8`
-- The purse in this repository, which is not on testnet: `785ec2e93ad081bd8a30daeb7a697b7b137d1590d6a57ac8b16dd7368aa9a0b5`
+- The purse in this repository, also on testnet since 2026-12-28: `785ec2e93ad081bd8a30daeb7a697b7b137d1590d6a57ac8b16dd7368aa9a0b5`
 
 The treasury from 2026-12-28 needs a new agent key before its owner can unfreeze it, as the network showed in that run. The treasury from 2026-12-23 lets its owner unfreeze it without one. The two oldest ones do too, and have no `withdraw_all`, no check for the owner's own allowance, and none for a seventh decimal in the fee (see [Findings](#findings)). A contract without an upgrade function can't get new code: it takes a new treasury.
 
